@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "652493962288",
+    "project_id": "compot-8daee",
+    "storage_bucket": "compot-8daee.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:652493962288:android:74a6446e4fed50284381f5",
+        "android_client_info": {
+          "package_name": "com.example.compot"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBreZc73t0udr_E2tySUNn649KAQIRPGJU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
