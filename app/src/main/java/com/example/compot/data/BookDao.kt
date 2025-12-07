@@ -26,5 +26,9 @@ interface BookDao {
 
     @Update
     suspend fun updateBook(book: BookEntity)
+    //ulpan
+    @Query("SELECT COUNT(*) FROM books_table WHERE isFavorite = 1")
+    suspend fun getFavoritesCount(): Int
+
 
 }

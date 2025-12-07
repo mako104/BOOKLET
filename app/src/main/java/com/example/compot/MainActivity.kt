@@ -1,6 +1,5 @@
 package com.example.compot
 
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,21 +19,19 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.compot.data.AppDatabase
+import com.example.compot.data.UserRepository
 import com.example.compot.ui.theme.CompotTheme
-import com.example.compot.ui.theme.screens.ProfileScreen
-import com.example.compot.ui.theme.screens.BookDetailScreen
-import com.example.compot.ui.theme.screens.BookScreen
-import com.example.compot.ui.theme.screens.FavoritesScreen
-import com.example.compot.ui.theme.screens.HomeScreen
-import com.example.compot.ui.theme.screens.ReaderScreen
-import com.example.compot.ui.theme.screens.SearchScreen
+import com.example.compot.ui.screens.LoginScreen
+import com.example.compot.ui.screens.RegisterScreen
+import com.example.compot.ui.theme.screens.*
 import com.example.compot.viewmodule.BookViewModel
 import com.example.compot.viewmodule.BookViewModelFactory
 import com.example.compot.viewmodule.ThemeViewModel
 import com.example.compot.viewmodule.ThemeViewModelFactory
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
-
+import com.example.compot.viewmodule.ProfileViewModel
+import com.example.compot.viewmodule.ProfileViewModelFactory
+import com.google.firebase.auth.FirebaseAuth
 
 class MainActivity : ComponentActivity() {
 
@@ -50,48 +47,67 @@ class MainActivity : ComponentActivity() {
             CompotTheme(darkTheme = isDarkTheme) {
 
                 val navController = rememberNavController()
-                val bookViewModel: BookViewModel = viewModel(
-                    factory = BookViewModelFactory(application)
-                )
+                val auth = FirebaseAuth.getInstance()
+
+                // Инициализация базы данных и репозиториев
+                val database = AppDatabase.getDatabase(this)
+                val userRepository = UserRepository(database.userDao(), this)
+                val bookDao = database.bookDao()
+
+                // Определяем стартовый экран: если не авторизован - Login, иначе - Home
+                val startDestination = if (auth.currentUser == null) "login" else "home"
+
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
-                val routesWithoutBottomBar = setOf("book_detail/{bookId}", "reader")
+
+                // Экраны, где нижняя панель навигации не показывается
+                val routesWithoutBottomBar = setOf(
+                    "login",
+                    "register",
+                    "book_detail/{bookId}",
+                    "reader",
+                    "edit_profile"
+                )
                 val bottomBarVisible = currentRoute !in routesWithoutBottomBar
+
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     bottomBar = {
                         if (bottomBarVisible) {
                             NavigationBar {
-                                // 2. УЛУЧШЕНО: Теперь активный элемент подсвечивается
                                 NavigationBarItem(
                                     selected = currentRoute == "home",
-                                    onClick = { navController.navigate("home") },
+                                    onClick = {
+                                        navController.navigate("home") {
+                                            popUpTo("home") { inclusive = true }
+                                        }
+                                    },
                                     label = { Text("Каталог") },
-                                    icon = { Icon(Icons.Default.Home, null) }
+                                    icon = { Icon(Icons.Default.Home, contentDescription = null) }
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "favorites",
                                     onClick = { navController.navigate("favorites") },
                                     label = { Text("Моё") },
-                                    icon = { Icon(Icons.Default.Favorite, null) }
+                                    icon = { Icon(Icons.Default.Favorite, contentDescription = null) }
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "search",
                                     onClick = { navController.navigate("search") },
                                     label = { Text("Поиск") },
-                                    icon = { Icon(Icons.Default.Search, null) }
+                                    icon = { Icon(Icons.Default.Search, contentDescription = null) }
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "book",
                                     onClick = { navController.navigate("book") },
                                     label = { Text("Книги") },
-                                    icon = { Icon(Icons.Default.Book, null) }
+                                    icon = { Icon(Icons.Default.Book, contentDescription = null) }
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "profile",
                                     onClick = { navController.navigate("profile") },
                                     label = { Text("Профиль") },
-                                    icon = { Icon(Icons.Default.Person, null) }
+                                    icon = { Icon(Icons.Default.Person, contentDescription = null) }
                                 )
                             }
                         }
@@ -99,28 +115,113 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     NavHost(
                         navController = navController,
-                        startDestination = "home",
+                        startDestination = startDestination,
                         modifier = Modifier.padding(innerPadding)
                     ) {
+                        // ===================================
+                        // АВТОРИЗАЦИЯ
+                        // ===================================
+
+                        composable("login") {
+                            LoginScreen(navController = navController)
+                        }
+
+                        composable("register") {
+                            RegisterScreen(navController = navController)
+                        }
+
+                        // ===================================
+                        // ОСНОВНЫЕ ЭКРАНЫ
+                        // ===================================
+
                         composable("home") {
-                            HomeScreen(viewModel = bookViewModel, navController = navController)
+                            val bookViewModel: BookViewModel = viewModel(
+                                factory = BookViewModelFactory(application)
+                            )
+                            HomeScreen(
+                                viewModel = bookViewModel,
+                                navController = navController
+                            )
                         }
+
                         composable("favorites") {
-                            FavoritesScreen(viewModel = bookViewModel, navController = navController)
+                            val bookViewModel: BookViewModel = viewModel(
+                                factory = BookViewModelFactory(application)
+                            )
+                            FavoritesScreen(
+                                viewModel = bookViewModel,
+                                navController = navController
+                            )
                         }
+
                         composable("search") {
-                             SearchScreen(viewModel = bookViewModel, navController = navController)
+                            val bookViewModel: BookViewModel = viewModel(
+                                factory = BookViewModelFactory(application)
+                            )
+                            SearchScreen(
+                                viewModel = bookViewModel,
+                                navController = navController
+                            )
                         }
+
                         composable("book") {
-                             BookScreen(viewModel = bookViewModel, navController = navController)
+                            val bookViewModel: BookViewModel = viewModel(
+                                factory = BookViewModelFactory(application)
+                            )
+                            BookScreen(
+                                viewModel = bookViewModel,
+                                navController = navController
+                            )
                         }
+
+                        // ===================================
+                        // ПРОФИЛЬ
+                        // ===================================
+
                         composable("profile") {
-                            ProfileScreen(viewModel = themeViewModel, navController = navController)
+                            val uid = auth.currentUser?.uid ?: ""
+                            val profileViewModel: ProfileViewModel = viewModel(
+                                factory = ProfileViewModelFactory(
+                                    repository = userRepository,
+                                    bookDao = bookDao,
+                                    context = applicationContext,
+                                    uid = uid
+                                )
+                            )
+                            ProfileScreen(
+                                profileViewModel = profileViewModel,
+                                themeViewModel = themeViewModel,
+                                navController = navController
+                            )
                         }
+
+                        composable("edit_profile") {
+                            val uid = auth.currentUser?.uid ?: ""
+                            val profileViewModel: ProfileViewModel = viewModel(
+                                factory = ProfileViewModelFactory(
+                                    repository = userRepository,
+                                    bookDao = bookDao,
+                                    context = applicationContext,
+                                    uid = uid
+                                )
+                            )
+                            EditProfileScreen(
+                                navController = navController,
+                                profileViewModel = profileViewModel
+                            )
+                        }
+
+                        // ===================================
+                        // ДЕТАЛИ КНИГИ И ЧТЕНИЕ
+                        // ===================================
+
                         composable(
                             route = "book_detail/{bookId}",
                             arguments = listOf(navArgument("bookId") { type = NavType.IntType })
                         ) { backStackEntry ->
+                            val bookViewModel: BookViewModel = viewModel(
+                                factory = BookViewModelFactory(application)
+                            )
                             val bookId = backStackEntry.arguments?.getInt("bookId")
                             if (bookId != null) {
                                 BookDetailScreen(
@@ -134,20 +235,20 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
-                        composable(
-                            route = "reader"
-                        ) { ReaderScreen(
-                                    bookViewModel = bookViewModel,
-                                    themeViewModel = themeViewModel,
-                                    onNavigateUp = { navController.navigateUp() }
-                                )
-                            }
-                        }
-                    }
+
+                        composable("reader") {
+                            val bookViewModel: BookViewModel = viewModel(
+                                factory = BookViewModelFactory(application)
+                            )
+                            ReaderScreen(
+                                bookViewModel = bookViewModel,
+                                themeViewModel = themeViewModel,
+                                onNavigateUp = { navController.navigateUp() }
+                            )
                         }
                     }
                 }
             }
-
-
-
+        }
+    }
+}
