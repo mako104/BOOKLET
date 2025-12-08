@@ -21,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.compot.data.AppDatabase
 import com.example.compot.data.UserRepository
+import com.example.compot.data.UserRepositoryFirebase
 import com.example.compot.ui.theme.CompotTheme
 import com.example.compot.ui.screens.LoginScreen
 import com.example.compot.ui.screens.RegisterScreen
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
 
                 val navController = rememberNavController()
                 val auth = FirebaseAuth.getInstance()
+                val firestoreRepository = UserRepositoryFirebase()
 
                 // Инициализация базы данных и репозиториев
                 val database = AppDatabase.getDatabase(this)
@@ -179,13 +181,14 @@ class MainActivity : ComponentActivity() {
                         // ===================================
 
                         composable("profile") {
-                            val uid = auth.currentUser?.uid ?: ""
+                            // В Factory uid больше не нужен, он берется из auth внутри ViewModel
                             val profileViewModel: ProfileViewModel = viewModel(
                                 factory = ProfileViewModelFactory(
-                                    repository = userRepository,
+                                    firestoreRepository = firestoreRepository, // НОВЫЙ
+                                    userRepository = userRepository,           // Имя параметра изменено
                                     bookDao = bookDao,
                                     context = applicationContext,
-                                    uid = uid
+                                    auth = auth                                // НОВЫЙ
                                 )
                             )
                             ProfileScreen(
@@ -196,13 +199,13 @@ class MainActivity : ComponentActivity() {
                         }
 
                         composable("edit_profile") {
-                            val uid = auth.currentUser?.uid ?: ""
                             val profileViewModel: ProfileViewModel = viewModel(
                                 factory = ProfileViewModelFactory(
-                                    repository = userRepository,
+                                    firestoreRepository = firestoreRepository, // НОВЫЙ
+                                    userRepository = userRepository,           // Имя параметра изменено
                                     bookDao = bookDao,
                                     context = applicationContext,
-                                    uid = uid
+                                    auth = auth                                // НОВЫЙ
                                 )
                             )
                             EditProfileScreen(

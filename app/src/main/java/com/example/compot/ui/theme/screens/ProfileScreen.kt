@@ -34,7 +34,7 @@ fun ProfileScreen(
     val favoriteCount by profileViewModel.favoriteCount.collectAsState()
 
     LaunchedEffect(Unit) {
-        profileViewModel.loadProfile()
+        profileViewModel.loadLocalData()
     }
 
     Scaffold(

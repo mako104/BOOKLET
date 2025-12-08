@@ -4,107 +4,143 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.compot.data.UserRepository
+// Импорт репозитория Firestore
+import com.example.compot.data.UserRepositoryFirebase
+// Импорт локального репозитория (или старого UserRepository) и DAO
 import com.example.compot.data.BookDao
-import com.example.compot.data.UserEntity
+import com.example.compot.data.UserEntity // Используйте UserEntity для Firestore и Local
+import com.example.compot.data.UserRepository
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import java.io.File
 
 class ProfileViewModel(
-    private val repository: UserRepository,
+    // Репозиторий для Firestore (основные данные)
+    private val firestoreRepository: UserRepositoryFirebase,
+    // Репозиторий для локальных данных (фото, Room)
+    private val userRepository: UserRepository,
     private val bookDao: BookDao,
     private val context: Context,
-    private val uid: String
+    private val auth: FirebaseAuth
 ) : ViewModel() {
 
-    private val _user = MutableStateFlow<UserEntity?>(null)
-    val user: StateFlow<UserEntity?> = _user
+    // ID пользователя
+    private val uid = auth.currentUser!!.uid
 
+    // 1. ДАННЫЕ ИЗ FIRESTORE (nickname, description, genre)
+    // Эти данные обновляются автоматически через StateFlow/Flow
+    private val firestoreUserFlow = firestoreRepository.getUser(uid)
+
+    // 2. ДАННЫЕ ИЗ ЛОКАЛЬНОГО ХРАНИЛИЩА (photoUri)
+    // Эти данные будут храниться в Room, который управляется через localRepository
+    private val _localPhotoPath = MutableStateFlow<String?>(null)
+
+    // 3. КОЛИЧЕСТВО ИЗБРАННЫХ (из Room/BookDao)
     private val _favoriteCount = MutableStateFlow(0)
     val favoriteCount: StateFlow<Int> = _favoriteCount
 
-    private val _profileImage = MutableStateFlow<Uri?>(null)
-    val profileImage: StateFlow<Uri?> = _profileImage
+    // 4. URI ФОТО ДЛЯ ИНТЕРФЕЙСА (преобразуется из локального пути)
+    private val _profileImageUri = MutableStateFlow<Uri?>(null)
+    val profileImageUri: StateFlow<Uri?> = _profileImageUri
 
-    private val auth = FirebaseAuth.getInstance()
+    // ОБЪЕДИНЕННЫЙ ПОТОК (UserEntity - для UI)
+    val user: StateFlow<UserEntity?> = combine(
+        firestoreUserFlow,
+        _localPhotoPath
+    ) { firestoreData, localPath ->
+        if (firestoreData == null) return@combine null
+
+        // Создаем финальный объект UserEntity для UI
+        firestoreData.copy(photoUri = localPath)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     init {
-        loadProfile()
+        // Запускаем загрузку локальных данных (фото и избранное)
+        loadLocalData()
     }
 
     // -----------------------------
-    // ЗАГРУЗКА ПРОФИЛЯ
+    // ЗАГРУЗКА ЛОКАЛЬНЫХ ДАННЫХ
     // -----------------------------
-    fun loadProfile() {
+    fun loadLocalData() {
         viewModelScope.launch {
-            val userData = repository.getUser(uid)
-            _user.value = userData
+            // Загрузка локального пути фото из Room
+            val userLocalData = userRepository.getUser(uid)
+            val localPath = userLocalData?.photoUri
+            _localPhotoPath.value = localPath
 
-            // Загружаем изображение из photoUri, если оно есть
-            userData?.photoUri?.let { path ->
+            // Обновление UI Uri из локального пути
+            localPath?.let { path ->
                 val file = File(path)
-                if (file.exists()) {
-                    _profileImage.value = Uri.fromFile(file)
-                }
+                _profileImageUri.value = if (file.exists()) Uri.fromFile(file) else null
+            } ?: run {
+                _profileImageUri.value = null
             }
 
+            // Количество избранных
             loadFavorites()
         }
     }
 
     // -----------------------------
-    // ЗАГРУЗКА КОЛ-ВА ИЗБРАННОГО
+    // ЗАГРУЗКА КОЛ-ВА ИЗБРАННОГО (ИЗ ROOM)
     // -----------------------------
     private suspend fun loadFavorites() {
-        _favoriteCount.value = bookDao.getFavoritesCount()
+        try {
+            _favoriteCount.value = bookDao.getFavoritesCount()
+        } catch (e: Exception) {
+            e.printStackTrace()
+            _favoriteCount.value = 0
+        }
     }
 
     // -----------------------------
-    // ОБНОВЛЕНИЕ ПРОФИЛЯ
+    // ОБНОВЛЕНИЕ ПРОФИЛЯ (Отправляется только в Firestore)
     // -----------------------------
     fun updateProfile(nickname: String, description: String, favoriteGenre: String) {
+        val current = user.value ?: return
+
+        // Создаем объект только с данными для Firestore
+        val updatedFirestoreUser = current.copy(
+            nickname = nickname,
+            description = description,
+            favoriteGenre = favoriteGenre,
+            photoUri = null // photoUri не сохраняем в Firestore
+        )
+
         viewModelScope.launch {
-            _user.value?.let { currentUser ->
-                val updatedUser = currentUser.copy(
-                    nickname = nickname,
-                    description = description,
-                    favoriteGenre = favoriteGenre
-                )
-                repository.updateUser(updatedUser)
-                _user.value = updatedUser
-            }
+            firestoreRepository.updateUser(updatedFirestoreUser)
         }
     }
 
     // -----------------------------
-    // ОБНОВЛЕНИЕ ПОЛЬЗОВАТЕЛЯ (полное)
-    // -----------------------------
-    fun updateUser(user: UserEntity) {
-        viewModelScope.launch {
-            repository.updateUser(user)
-            _user.value = user
-        }
-    }
-
-    // -----------------------------
-    // СОХРАНЕНИЕ ВЫБРАННОГО ФОТО
+    // СОХРАНЕНИЕ ВЫБРАННОГО ФОТО (Локально)
     // -----------------------------
     fun updateProfilePicture(imageUri: Uri) {
         viewModelScope.launch {
             try {
-                // Сохраняем изображение через репозиторий
-                val savedPath = repository.saveProfileImage(imageUri)
+                // 1. Сохраняем файл локально и получаем путь
+                val savedPath = userRepository.saveProfileImage(uid, imageUri)
 
-                // Обновляем пользователя с новым путём к фото
-                _user.value?.let { currentUser ->
-                    val updatedUser = currentUser.copy(photoUri = savedPath)
-                    repository.updateUser(updatedUser)
-                    _user.value = updatedUser
-                    _profileImage.value = Uri.fromFile(File(savedPath))
+                // 2. Обновляем локальную запись Room с новым путём
+                val currentUserLocal = userRepository.getUser(uid)
+                currentUserLocal?.copy(photoUri = savedPath)?.let { updatedLocalUser ->
+                    userRepository.updateUser(updatedLocalUser)
                 }
+
+                // 3. Обновляем локальные потоки данных в ViewModel
+                _localPhotoPath.value = savedPath
+                _profileImageUri.value = Uri.fromFile(File(savedPath))
+
+                // В Firestore ничего не отправляем!
+
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -112,27 +148,52 @@ class ProfileViewModel(
     }
 
     // -----------------------------
-    // ОБНОВЛЕНИЕ ФОТО (альтернативный метод)
+    // УДАЛЕНИЕ ФОТО ПРОФИЛЯ (Локально)
     // -----------------------------
-    fun updateUserPhoto(imageUri: Uri) {
-        updateProfilePicture(imageUri)
+    fun removeUserPhoto() {
+        viewModelScope.launch {
+            try {
+                // 1. Удаляем файл с диска
+                userRepository.deleteProfileImage(uid)
+
+                // 2. Обновляем локальную запись Room
+                val currentUserLocal = userRepository.getUser(uid)
+                currentUserLocal?.copy(photoUri = null)?.let { updatedLocalUser ->
+                    userRepository.updateUser(updatedLocalUser)
+                }
+
+                // 3. Обновляем локальные потоки данных в ViewModel
+                _localPhotoPath.value = null
+                _profileImageUri.value = null
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
     }
 
     // -----------------------------
-    // СОЗДАНИЕ НОВОГО ПОЛЬЗОВАТЕЛЯ
+    // УДАЛЕНИЕ АККАУНТА (Firestore + Local)
     // -----------------------------
-    fun createUser(email: String, nickname: String) {
-        viewModelScope.launch {
-            val newUser = UserEntity(
-                uid = uid,
-                email = email,
-                nickname = nickname,
-                description = "",
-                favoriteGenre = "",
-                photoUri = null
-            )
-            repository.insertUser(newUser)
-            _user.value = newUser
+    suspend fun deleteAccount(password: String): Result<Unit> {
+        val firebaseUser = auth.currentUser
+            ?: return Result.failure(Exception("Пользователь не авторизован"))
+
+        return try {
+            // 1. Реаутентификация
+            val email = firebaseUser.email ?: return Result.failure(Exception("Email не доступен"))
+            val credential = EmailAuthProvider.getCredential(email, password)
+            firebaseUser.reauthenticate(credential).await()
+
+            // 2. Удаляем данные из Firestore и локально
+            firestoreRepository.deleteUser(uid) // Удаляем данные из Firestore
+            userRepository.deleteUserAndImage(uid) // Удаляем данные (Room + Photo)
+
+            // 3. Удаляем аккаунт Firebase
+            firebaseUser.delete().await()
+
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
