@@ -122,7 +122,7 @@ fun ProfileScreen(
             // --------- РЕДАКТИРОВАТЬ ---------
             Button(
                 modifier = Modifier.fillMaxWidth(0.7f),
-                onClick = { navController.navigate("app/edit_profile") } // Используйте полный маршрут
+                onClick = { navController.navigate("edit_profile") } // Используйте полный маршрут
             ) {
                 Icon(Icons.Default.Edit, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -138,8 +138,8 @@ fun ProfileScreen(
                     profileViewModel.logout() // Разлогиниваемся
 
                     // Навигация на экран логина
-                    navController.navigate("auth/login") {
-                        popUpTo(0) { inclusive = true } // очистка стека
+                    navController.navigate("login") {
+                        popUpTo(0) { inclusive = true }
                     }
                 }
             ) {

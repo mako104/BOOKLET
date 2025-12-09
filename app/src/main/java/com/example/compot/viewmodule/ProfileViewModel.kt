@@ -119,12 +119,6 @@ class ProfileViewModel(
             firestoreRepository.updateUser(updatedFirestoreUser)
         }
     }
-    // В ProfileViewModel
-    suspend fun saveProfileImageAndGetPath(uri: Uri): String {
-        // вызывает UserRepository.saveProfileImage(uid, uri)
-        return userRepository.saveProfileImage(uid, uri)
-    }
-
     // -----------------------------
     // СОХРАНЕНИЕ ВЫБРАННОГО ФОТО (Локально)
     // -----------------------------
@@ -142,7 +136,7 @@ class ProfileViewModel(
 
                 // 3. Обновляем локальные потоки данных в ViewModel
                 _localPhotoPath.value = savedPath
-                _profileImageUri.value = Uri.fromFile(File(savedPath))
+                _profileImageUri.value = imageUri
 
                 // В Firestore ничего не отправляем!
 

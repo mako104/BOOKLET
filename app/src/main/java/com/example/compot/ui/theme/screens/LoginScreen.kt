@@ -14,7 +14,7 @@ import com.example.compot.viewmodel.AuthViewModel
 @Composable
 fun LoginScreen(
     navController: NavController,
-    authViewModel: AuthViewModel = viewModel()
+    authViewModel: AuthViewModel
 ) {
     val state by authViewModel.uiState.collectAsState()
 
@@ -54,11 +54,14 @@ fun LoginScreen(
         Button(
             onClick = {
                 authViewModel.login {
-                    // ❌ Старое: navController.navigate("home") { popUpTo("login") { inclusive = true } }
-                    // ✅ НОВОЕ: Навигация должна указывать на полный маршрут "app/home"
-                    navController.navigate("app/home") {
-                        // popUpTo должен быть до корневого маршрута графа "auth"
-                        popUpTo("auth") { inclusive = true }
+                    // ✅ ИСПРАВЛЕНИЕ: Переходим на существующий маршрут "home"
+                    navController.navigate("home") {
+
+                        // 2. Очистка всего стека навигации
+                        // Удаляем весь граф, включая "auth", чтобы не вернуться
+                        popUpTo("auth") { // <-- popUpTo("auth") здесь будет более явным
+                            inclusive = true
+                        }
                     }
                 }
             },

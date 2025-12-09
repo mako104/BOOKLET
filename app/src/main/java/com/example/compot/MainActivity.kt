@@ -27,6 +27,8 @@ import com.example.compot.ui.theme.CompotTheme
 import com.example.compot.ui.screens.LoginScreen
 import com.example.compot.ui.screens.RegisterScreen
 import com.example.compot.ui.theme.screens.*
+import com.example.compot.viewmodel.AuthViewModel
+import com.example.compot.viewmodule.AuthViewModelFactory
 import com.example.compot.viewmodule.BookViewModel
 import com.example.compot.viewmodule.BookViewModelFactory
 import com.example.compot.viewmodule.ThemeViewModel
@@ -56,19 +58,28 @@ class MainActivity : ComponentActivity() {
                 val database = AppDatabase.getDatabase(this)
                 val userRepository = UserRepository(database.userDao(), this)
                 val bookDao = database.bookDao()
+// ✅ 3. Создайте AuthViewModel один раз здесь, используя созданную выше Factory
+                val authViewModelFactory = AuthViewModelFactory(
+                    auth = auth,
+                    firestoreRepository = firestoreRepository,
+                    localRepository = userRepository
+                )
+                // Использование `val` здесь гарантирует, что ViewModel будет создана и сохранена
+                val authViewModel: AuthViewModel = viewModel(factory = authViewModelFactory)
 
                 // Определяем стартовый экран: если не авторизован - Login, иначе - Home
-                val startDestination = if (auth.currentUser == null) "login" else "home"
+                val startDestination = if (auth.currentUser == null) "auth" else "home"
 
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
 
                 // Экраны, где нижняя панель навигации не показывается
                 val routesWithoutBottomBar = setOf(
-                    "auth/login",
-                    "auth/register",
-                    "app/reader",
-                    "app/edit_profile"
+                    "login",
+                    "register",
+                    "book_detail/{bookId}",
+                    "reader",
+                    "edit_profile"
                 )
                 val bottomBarVisible = currentRoute !in routesWithoutBottomBar
 
@@ -126,14 +137,21 @@ class MainActivity : ComponentActivity() {
 
                         navigation(startDestination = "login", route = "auth") {
                             composable("login") {
-                                LoginScreen(navController = navController)
+                                // ✅ Просто передаем созданную ViewModel
+                                LoginScreen(
+                                    navController = navController,
+                                    authViewModel = authViewModel // <-- ИСПОЛЬЗУЕМ СУЩЕСТВУЮЩУЮ VM
+                                )
                             }
 
                             composable("register") {
-                                RegisterScreen(navController = navController)
+                                // ✅ Просто передаем созданную ViewModel
+                                RegisterScreen(
+                                    navController = navController,
+                                    authViewModel = authViewModel // <-- ИСПОЛЬЗУЕМ СУЩЕСТВУЮЩУЮ VM
+                                )
                             }
-                        }
-                        // ===================================
+                        }                        // ===================================
                         // ОСНОВНЫЕ ЭКРАНЫ
                         // ===================================
 
@@ -182,6 +200,7 @@ class MainActivity : ComponentActivity() {
                         // ===================================
 
                         composable("profile") {
+                            val uid = auth.currentUser?.uid ?: ""
                             val profileViewModel: ProfileViewModel = viewModel(
                                 factory = ProfileViewModelFactory(
                                     firestoreRepository = firestoreRepository,
@@ -197,7 +216,9 @@ class MainActivity : ComponentActivity() {
                                 navController = navController
                             )
                         }
+
                         composable("edit_profile") {
+                            val uid = auth.currentUser?.uid ?: ""
                             val profileViewModel: ProfileViewModel = viewModel(
                                 factory = ProfileViewModelFactory(
                                     firestoreRepository = firestoreRepository,
@@ -212,6 +233,7 @@ class MainActivity : ComponentActivity() {
                                 profileViewModel = profileViewModel
                             )
                         }
+
                         // ===================================
                         // ДЕТАЛИ КНИГИ И ЧТЕНИЕ
                         // ===================================
