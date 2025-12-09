@@ -16,11 +16,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import coil.compose.AsyncImage
 import com.example.compot.R
 import com.example.compot.viewmodule.ProfileViewModel
 import com.example.compot.viewmodule.ThemeViewModel
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,7 +34,9 @@ fun ProfileScreen(
     val isDark = themeViewModel.isDarkTheme.collectAsState()
     val user by profileViewModel.user.collectAsState()
     val favoriteCount by profileViewModel.favoriteCount.collectAsState()
+    val profileImage by profileViewModel.profileImageUri.collectAsState()
 
+    // Загружаем локальные данные (фото и избранное) при открытии экрана
     LaunchedEffect(Unit) {
         profileViewModel.loadLocalData()
     }
@@ -63,17 +67,30 @@ fun ProfileScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
-            Image(
-                painter = painterResource(id = R.drawable.reader),
-                contentDescription = "Фото профиля",
-                modifier = Modifier
-                    .size(120.dp)
-                    .clip(CircleShape),
-                contentScale = ContentScale.Crop
-            )
+            // --------- ФОТО ПРОФИЛЯ ---------
+            if (profileImage != null) {
+                AsyncImage(
+                    model = profileImage,
+                    contentDescription = "Фото профиля",
+                    modifier = Modifier
+                        .size(120.dp)
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = R.drawable.reader),
+                    contentDescription = "Фото профиля",
+                    modifier = Modifier
+                        .size(120.dp)
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            }
 
             Spacer(Modifier.height(12.dp))
 
+            // --------- ТЕКСТОВЫЕ ДАННЫЕ ---------
             Text(
                 text = user?.nickname ?: "Гость",
                 style = MaterialTheme.typography.headlineSmall
@@ -81,7 +98,8 @@ fun ProfileScreen(
 
             Text(
                 text = user?.description ?: "Описание отсутствует",
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(24.dp))
@@ -91,18 +109,20 @@ fun ProfileScreen(
                 elevation = CardDefaults.cardElevation(3.dp)
             ) {
                 Column(Modifier.padding(16.dp)) {
-
-                    Text("Email: ${user?.email ?: ""}")
-                    Text("Любимый жанр: ${user?.favoriteGenre ?: ""}")
+                    Text("Email: ${user?.email ?: "Не указан"}")
+                    Spacer(Modifier.height(8.dp))
+                    Text("Любимый жанр: ${user?.favoriteGenre?.takeIf { it.isNotBlank() } ?: "Не указан"}")
+                    Spacer(Modifier.height(8.dp))
                     Text("Избранные книги: $favoriteCount")
                 }
             }
 
             Spacer(Modifier.height(24.dp))
 
+            // --------- РЕДАКТИРОВАТЬ ---------
             Button(
                 modifier = Modifier.fillMaxWidth(0.7f),
-                onClick = { navController.navigate("edit_profile") }
+                onClick = { navController.navigate("app/edit_profile") } // Используйте полный маршрут
             ) {
                 Icon(Icons.Default.Edit, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -111,18 +131,21 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(12.dp))
 
+            // --------- ВЫЙТИ (LOGOUT) ---------
             OutlinedButton(
                 modifier = Modifier.fillMaxWidth(0.7f),
                 onClick = {
-                    profileViewModel.logout()
-                    navController.navigate("login") {
-                        popUpTo("home") { inclusive = true }
+                    profileViewModel.logout() // Разлогиниваемся
+
+                    // Навигация на экран логина
+                    navController.navigate("auth/login") {
+                        popUpTo(0) { inclusive = true } // очистка стека
                     }
                 }
             ) {
                 Icon(Icons.Default.ExitToApp, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Выйти")
+                Text("Выйти из аккаунта")
             }
         }
     }

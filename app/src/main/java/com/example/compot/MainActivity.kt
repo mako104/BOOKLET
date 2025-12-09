@@ -17,6 +17,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.compot.data.AppDatabase
@@ -64,11 +65,10 @@ class MainActivity : ComponentActivity() {
 
                 // Экраны, где нижняя панель навигации не показывается
                 val routesWithoutBottomBar = setOf(
-                    "login",
-                    "register",
-                    "book_detail/{bookId}",
-                    "reader",
-                    "edit_profile"
+                    "auth/login",
+                    "auth/register",
+                    "app/reader",
+                    "app/edit_profile"
                 )
                 val bottomBarVisible = currentRoute !in routesWithoutBottomBar
 
@@ -124,14 +124,15 @@ class MainActivity : ComponentActivity() {
                         // АВТОРИЗАЦИЯ
                         // ===================================
 
-                        composable("login") {
-                            LoginScreen(navController = navController)
-                        }
+                        navigation(startDestination = "login", route = "auth") {
+                            composable("login") {
+                                LoginScreen(navController = navController)
+                            }
 
-                        composable("register") {
-                            RegisterScreen(navController = navController)
+                            composable("register") {
+                                RegisterScreen(navController = navController)
+                            }
                         }
-
                         // ===================================
                         // ОСНОВНЫЕ ЭКРАНЫ
                         // ===================================
@@ -181,14 +182,13 @@ class MainActivity : ComponentActivity() {
                         // ===================================
 
                         composable("profile") {
-                            // В Factory uid больше не нужен, он берется из auth внутри ViewModel
                             val profileViewModel: ProfileViewModel = viewModel(
                                 factory = ProfileViewModelFactory(
-                                    firestoreRepository = firestoreRepository, // НОВЫЙ
-                                    userRepository = userRepository,           // Имя параметра изменено
+                                    firestoreRepository = firestoreRepository,
+                                    userRepository = userRepository,
                                     bookDao = bookDao,
                                     context = applicationContext,
-                                    auth = auth                                // НОВЫЙ
+                                    auth = auth
                                 )
                             )
                             ProfileScreen(
@@ -197,15 +197,14 @@ class MainActivity : ComponentActivity() {
                                 navController = navController
                             )
                         }
-
                         composable("edit_profile") {
                             val profileViewModel: ProfileViewModel = viewModel(
                                 factory = ProfileViewModelFactory(
-                                    firestoreRepository = firestoreRepository, // НОВЫЙ
-                                    userRepository = userRepository,           // Имя параметра изменено
+                                    firestoreRepository = firestoreRepository,
+                                    userRepository = userRepository,
                                     bookDao = bookDao,
                                     context = applicationContext,
-                                    auth = auth                                // НОВЫЙ
+                                    auth = auth
                                 )
                             )
                             EditProfileScreen(
@@ -213,7 +212,6 @@ class MainActivity : ComponentActivity() {
                                 profileViewModel = profileViewModel
                             )
                         }
-
                         // ===================================
                         // ДЕТАЛИ КНИГИ И ЧТЕНИЕ
                         // ===================================

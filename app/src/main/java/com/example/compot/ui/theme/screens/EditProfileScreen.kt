@@ -46,6 +46,8 @@ fun EditProfileScreen(
     var nickname by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var genre by remember { mutableStateOf("") }
+    // localPhotoUri можно удалить или использовать только для начальной синхронизации,
+    // так как profileImage теперь отслеживает Uri из ViewModel.
     var localPhotoUri by remember { mutableStateOf<Uri?>(null) }
 
     // Синхронизация с данными пользователя
@@ -54,6 +56,7 @@ fun EditProfileScreen(
             nickname = it.nickname
             description = it.description
             genre = it.favoriteGenre
+            // Обновляем localPhotoUri только для начальной синхронизации
             localPhotoUri = it.photoUri?.let { path -> Uri.fromFile(File(path)) }
         }
     }
@@ -63,10 +66,9 @@ fun EditProfileScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            // Сохраняем в internal storage и обновляем сущность
+            // ИСПРАВЛЕНИЕ 1: Используем updateProfilePicture
             profileViewModel.updateProfilePicture(uri)
-            // Локально показываем выбранную картинку
-            localPhotoUri = uri
+            // Нет необходимости в localPhotoUri = uri, т.к. profileImage обновится через StateFlow
         }
     }
 
@@ -175,21 +177,10 @@ fun EditProfileScreen(
                 contentAlignment = Alignment.Center
             ) {
                 when {
-                    // Приоритет: актуальное фото из ViewModel
+                    // Приоритет: актуальное фото из ViewModel (profileImage)
                     profileImage != null -> {
                         AsyncImage(
                             model = profileImage,
-                            contentDescription = "Фото профиля",
-                            modifier = Modifier
-                                .size(120.dp)
-                                .clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                    // Локальное фото (временное)
-                    localPhotoUri != null -> {
-                        AsyncImage(
-                            model = localPhotoUri,
                             contentDescription = "Фото профиля",
                             modifier = Modifier
                                 .size(120.dp)
@@ -214,11 +205,11 @@ fun EditProfileScreen(
             Spacer(Modifier.height(12.dp))
 
             // Кнопка удаления фото
-            if (profileImage != null || localPhotoUri != null) {
+            if (profileImage != null) {
                 TextButton(
                     onClick = {
                         profileViewModel.removeUserPhoto()
-                        localPhotoUri = null
+                        // localPhotoUri = null больше не нужно
                         Toast.makeText(context, "Фото удалено", Toast.LENGTH_SHORT).show()
                     }
                 ) {
@@ -267,15 +258,16 @@ fun EditProfileScreen(
             Button(
                 modifier = Modifier.fillMaxWidth(0.7f),
                 onClick = {
-                    // ИСПРАВЛЕНИЕ 2: Используем updateProfile вместо updateUser
-                    // и передаем только необходимые поля.
-                    profileViewModel.updateProfile(
-                        nickname = nickname.trim(),
-                        description = description.trim(),
-                        favoriteGenre = genre.trim()
-                    )
-                    Toast.makeText(context, "Профиль сохранён", Toast.LENGTH_SHORT).show()
-                    navController.popBackStack()
+                    // ИСПРАВЛЕНИЕ 2: Используем updateProfile, передавая только поля Firestore
+                    scope.launch {
+                        profileViewModel.updateProfile(
+                            nickname = nickname.trim(),
+                            description = description.trim(),
+                            favoriteGenre = genre.trim()
+                        )
+                        Toast.makeText(context, "Профиль сохранён", Toast.LENGTH_SHORT).show()
+                        navController.popBackStack()
+                    }
                 }
             ) {
                 Text("Сохранить")

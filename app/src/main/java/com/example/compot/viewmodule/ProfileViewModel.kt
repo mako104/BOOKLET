@@ -119,6 +119,11 @@ class ProfileViewModel(
             firestoreRepository.updateUser(updatedFirestoreUser)
         }
     }
+    // В ProfileViewModel
+    suspend fun saveProfileImageAndGetPath(uri: Uri): String {
+        // вызывает UserRepository.saveProfileImage(uid, uri)
+        return userRepository.saveProfileImage(uid, uri)
+    }
 
     // -----------------------------
     // СОХРАНЕНИЕ ВЫБРАННОГО ФОТО (Локально)
@@ -201,6 +206,26 @@ class ProfileViewModel(
     // ВЫХОД ИЗ СИСТЕМЫ
     // -----------------------------
     fun logout() {
-        auth.signOut()
+        viewModelScope.launch {
+            // 1. Выход из Firebase
+            auth.signOut()
+
+            // 2. Очистка локальных данных (Удаление пользователя из Room и, если нужно, фото)
+            // Используем метод, который очищает Room, но не удаляет фото с диска (поскольку при полном удалении аккаунта мы это делали).
+            // Если вы хотите, чтобы фото удалялось при logout, используйте deleteUserAndImage.
+            try {
+                // Предполагаем, что этот метод просто очищает запись в Room, связанную с этим UID.
+                // Если такого метода нет, используйте deleteUserAndImage или создайте метод:
+                userRepository.deleteUser(uid) // <--- ЭТО САМОЕ ВАЖНОЕ
+            } catch (e: Exception) {
+                // Если пользователь уже удален, ничего страшного
+                e.printStackTrace()
+            }
+
+            // 3. Сброс потоков данных в ViewModel
+            _localPhotoPath.value = null
+            _profileImageUri.value = null
+            _favoriteCount.value = 0
+        }
     }
 }

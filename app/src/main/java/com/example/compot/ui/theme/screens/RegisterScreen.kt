@@ -65,7 +65,16 @@ fun RegisterScreen(
 
         Spacer(Modifier.height(24.dp))
         Button(
-            onClick = { authViewModel.register { navController.navigate("home") { popUpTo("register") { inclusive = true } } } },
+            onClick = {
+                authViewModel.register {
+                    // ❌ Старое: navController.navigate("home") { popUpTo("register") { inclusive = true } }
+                    // ✅ НОВОЕ: Навигация должна указывать на полный маршрут "app/home"
+                    navController.navigate("app/home") {
+                        // popUpTo должен быть до корневого маршрута графа "auth"
+                        popUpTo("auth") { inclusive = true }
+                    }
+                }
+            },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Зарегистрироваться") }
 
