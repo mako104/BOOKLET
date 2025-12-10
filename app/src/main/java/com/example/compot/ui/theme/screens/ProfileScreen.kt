@@ -5,28 +5,41 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import coil.compose.AsyncImage
 import com.example.compot.R
+import com.example.compot.viewmodule.ProfileViewModel
 import com.example.compot.viewmodule.ThemeViewModel
-
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(viewModel: ThemeViewModel,
-                  navController: NavController) {
-    val isDark = viewModel.isDarkTheme.collectAsState()
+fun ProfileScreen(
+    themeViewModel: ThemeViewModel,
+    profileViewModel: ProfileViewModel,
+    navController: NavController
+) {
+    val isDark = themeViewModel.isDarkTheme.collectAsState()
+    val user by profileViewModel.user.collectAsState()
+    val favoriteCount by profileViewModel.favoriteCount.collectAsState()
+    val profileImage by profileViewModel.profileImageUri.collectAsState()
+
+    // Загружаем локальные данные (фото и избранное) при открытии экрана
+    LaunchedEffect(Unit) {
+        profileViewModel.loadLocalData()
+    }
 
     Scaffold(
         topBar = {
@@ -34,7 +47,7 @@ fun ProfileScreen(viewModel: ThemeViewModel,
                 title = { Text("Профиль") },
                 actions = {
                     IconButton(onClick = {
-                        viewModel.toggleTheme(!isDark.value)
+                        themeViewModel.toggleTheme(!isDark.value)
                     }) {
                         Icon(
                             imageVector = if (isDark.value) Icons.Default.WbSunny else Icons.Default.DarkMode,
@@ -45,14 +58,26 @@ fun ProfileScreen(viewModel: ThemeViewModel,
             )
         }
     ) { innerPadding ->
-        Surface(modifier = Modifier.padding(innerPadding)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Top
-            ) {
+
+        Column(
+            modifier = Modifier
+                .padding(innerPadding)
+                .padding(16.dp)
+                .fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+
+            // --------- ФОТО ПРОФИЛЯ ---------
+            if (profileImage != null) {
+                AsyncImage(
+                    model = profileImage,
+                    contentDescription = "Фото профиля",
+                    modifier = Modifier
+                        .size(120.dp)
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
                 Image(
                     painter = painterResource(id = R.drawable.reader),
                     contentDescription = "Фото профиля",
@@ -61,50 +86,66 @@ fun ProfileScreen(viewModel: ThemeViewModel,
                         .clip(CircleShape),
                     contentScale = ContentScale.Crop
                 )
+            }
 
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
 
-                Text(
-                    text = "Очаровательный читатель",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-                )
+            // --------- ТЕКСТОВЫЕ ДАННЫЕ ---------
+            Text(
+                text = user?.nickname ?: "Гость",
+                style = MaterialTheme.typography.headlineSmall
+            )
 
-                Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = user?.description ?: "Описание отсутствует",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
-                Text(
-                    text = "Читатель с огромным внутренним миром",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.Gray
-                )
+            Spacer(Modifier.height(24.dp))
 
-                Spacer(modifier = Modifier.height(24.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(3.dp)
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Email: ${user?.email ?: "Не указан"}")
+                    Spacer(Modifier.height(8.dp))
+                    Text("Любимый жанр: ${user?.favoriteGenre?.takeIf { it.isNotBlank() } ?: "Не указан"}")
+                    Spacer(Modifier.height(8.dp))
+                    Text("Избранные книги: $favoriteCount")
+                }
+            }
 
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
-                    elevation = CardDefaults.cardElevation(3.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(text = "Email: prettyreader@example.com")
-                        Text(text = "Любимый жанр: фэнтези и философия")
-                        Text(text = "Количество избранных книг: 0")
+            Spacer(Modifier.height(24.dp))
+
+            // --------- РЕДАКТИРОВАТЬ ---------
+            Button(
+                modifier = Modifier.fillMaxWidth(0.7f),
+                onClick = { navController.navigate("edit_profile") } // Используйте полный маршрут
+            ) {
+                Icon(Icons.Default.Edit, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Редактировать профиль")
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // --------- ВЫЙТИ (LOGOUT) ---------
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(0.7f),
+                onClick = {
+                    profileViewModel.logout() // Разлогиниваемся
+
+                    // Навигация на экран логина
+                    navController.navigate("login") {
+                        popUpTo(0) { inclusive = true }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Button(
-                    onClick = { /* TODO: действие редактирования */ },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary,   // фон кнопки
-                        contentColor = MaterialTheme.colorScheme.tertiary    // цвет текста
-                    ),
-                    modifier = Modifier.fillMaxWidth(0.6f)
-                )
-                {
-                    Text("Редактировать профиль")
-                }
+            ) {
+                Icon(Icons.Default.ExitToApp, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Выйти из аккаунта")
             }
         }
     }
