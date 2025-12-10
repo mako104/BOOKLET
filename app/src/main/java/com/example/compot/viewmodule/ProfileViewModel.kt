@@ -136,8 +136,7 @@ class ProfileViewModel(
 
                 // 3. Обновляем локальные потоки данных в ViewModel
                 _localPhotoPath.value = savedPath
-                _profileImageUri.value = imageUri
-
+                _profileImageUri.value = Uri.fromFile(File(savedPath))
                 // В Firestore ничего не отправляем!
 
             } catch (e: Exception) {

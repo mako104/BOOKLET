@@ -7,14 +7,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.compot.viewmodel.AuthViewModel
 
 @Composable
 fun RegisterScreen(
     navController: NavController,
-    authViewModel: AuthViewModel = viewModel()
+    authViewModel: AuthViewModel
 ) {
     val state by authViewModel.uiState.collectAsState()
 
@@ -32,60 +31,83 @@ fun RegisterScreen(
             value = state.email,
             onValueChange = authViewModel::onEmailChange,
             label = { Text("Email") },
-            modifier = Modifier.fillMaxWidth()
+            placeholder = { Text("example@mail.com") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
         )
         Spacer(Modifier.height(12.dp))
+
         OutlinedTextField(
             value = state.password,
             onValueChange = authViewModel::onPasswordChange,
             label = { Text("Пароль") },
+            placeholder = { Text("Минимум 6 символов") },
             modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation()
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true
         )
         Spacer(Modifier.height(12.dp))
+
         OutlinedTextField(
             value = state.confirmPassword,
             onValueChange = authViewModel::onConfirmPasswordChange,
             label = { Text("Повторите пароль") },
             modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation()
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true
         )
         Spacer(Modifier.height(12.dp))
+
         OutlinedTextField(
             value = state.nickname,
             onValueChange = authViewModel::onNicknameChange,
             label = { Text("Никнейм") },
-            modifier = Modifier.fillMaxWidth()
+            placeholder = { Text("Как к вам обращаться?") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
         )
 
         if (state.error != null) {
             Spacer(Modifier.height(12.dp))
-            Text(state.error ?: "", color = MaterialTheme.colorScheme.error)
+            Text(
+                text = state.error ?: "",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
 
         Spacer(Modifier.height(24.dp))
+
         Button(
             onClick = {
                 authViewModel.register {
-                    // ❌ Старое: navController.navigate("home") { popUpTo("register") { inclusive = true } }
-                    // ✅ НОВОЕ: Навигация должна указывать на полный маршрут "app/home"
-                    navController.navigate("app/home") {
-                        // popUpTo должен быть до корневого маршрута графа "auth"
-                        popUpTo("auth") { inclusive = true }
+                    // ✅ Правильная навигация: выходим из графа "auth" и идём на "home"
+                    navController.navigate("home") {
+                        // Очищаем весь backstack до корня (включая "auth")
+                        popUpTo(0) { inclusive = true }
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Зарегистрироваться") }
-
-        Spacer(Modifier.height(12.dp))
-        TextButton(onClick = { navController.navigate("login") }) {
-            Text("У меня уже есть аккаунт")
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.isLoading
+        ) {
+            if (state.isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            } else {
+                Text("Зарегистрироваться")
+            }
         }
 
-        if (state.isLoading) {
-            Spacer(Modifier.height(12.dp))
-            CircularProgressIndicator()
+        Spacer(Modifier.height(12.dp))
+
+        TextButton(
+            onClick = { navController.navigate("login") },
+            enabled = !state.isLoading
+        ) {
+            Text("У меня уже есть аккаунт")
         }
     }
 }

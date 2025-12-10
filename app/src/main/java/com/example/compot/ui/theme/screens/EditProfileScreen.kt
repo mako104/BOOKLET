@@ -8,7 +8,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
@@ -26,8 +28,10 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.example.compot.R
 import com.example.compot.viewmodule.ProfileViewModel
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,9 +50,6 @@ fun EditProfileScreen(
     var nickname by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var genre by remember { mutableStateOf("") }
-    // localPhotoUri можно удалить или использовать только для начальной синхронизации,
-    // так как profileImage теперь отслеживает Uri из ViewModel.
-    var localPhotoUri by remember { mutableStateOf<Uri?>(null) }
 
     // Синхронизация с данными пользователя
     LaunchedEffect(user) {
@@ -56,8 +57,6 @@ fun EditProfileScreen(
             nickname = it.nickname
             description = it.description
             genre = it.favoriteGenre
-            // Обновляем localPhotoUri только для начальной синхронизации
-            localPhotoUri = it.photoUri?.let { path -> Uri.fromFile(File(path)) }
         }
     }
 
@@ -66,10 +65,140 @@ fun EditProfileScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            // ИСПРАВЛЕНИЕ 1: Используем updateProfilePicture
             profileViewModel.updateProfilePicture(uri)
-            // Нет необходимости в localPhotoUri = uri, т.к. profileImage обновится через StateFlow
         }
+    }
+
+    // CHANGE PASSWORD DIALOG
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var currentPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmNewPassword by remember { mutableStateOf("") }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+
+    if (showPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showPasswordDialog = false
+                currentPassword = ""
+                newPassword = ""
+                confirmNewPassword = ""
+                passwordError = null
+            },
+            title = { Text("Изменить пароль") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = currentPassword,
+                        onValueChange = { currentPassword = it },
+                        visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("Текущий пароль") },
+                        placeholder = { Text("Введите текущий пароль") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = newPassword,
+                        onValueChange = { newPassword = it },
+                        visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("Новый пароль") },
+                        placeholder = { Text("Минимум 6 символов") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = confirmNewPassword,
+                        onValueChange = { confirmNewPassword = it },
+                        visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("Повторите новый пароль") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    if (passwordError != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = passwordError!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        // Валидация
+                        when {
+                            currentPassword.isBlank() -> {
+                                passwordError = "Введите текущий пароль"
+                            }
+                            newPassword.length < 6 -> {
+                                passwordError = "Новый пароль должен содержать минимум 6 символов"
+                            }
+                            newPassword != confirmNewPassword -> {
+                                passwordError = "Пароли не совпадают"
+                            }
+                            else -> {
+                                scope.launch {
+                                    try {
+                                        val firebaseUser = FirebaseAuth.getInstance().currentUser
+                                        val email = firebaseUser?.email
+
+                                        if (firebaseUser == null || email == null) {
+                                            passwordError = "Пользователь не авторизован"
+                                            return@launch
+                                        }
+
+                                        // 1. Реаутентификация
+                                        val credential = EmailAuthProvider.getCredential(email, currentPassword)
+                                        firebaseUser.reauthenticate(credential).await()
+
+                                        // 2. Обновление пароля
+                                        firebaseUser.updatePassword(newPassword).await()
+
+                                        showPasswordDialog = false
+                                        Toast.makeText(context, "Пароль успешно изменён", Toast.LENGTH_SHORT).show()
+
+                                        // Очистка полей
+                                        currentPassword = ""
+                                        newPassword = ""
+                                        confirmNewPassword = ""
+                                        passwordError = null
+
+                                    } catch (e: Exception) {
+                                        passwordError = when {
+                                            e.message?.contains("password is invalid") == true ->
+                                                "Неверный текущий пароль"
+                                            e.message?.contains("network") == true ->
+                                                "Ошибка сети. Проверьте подключение"
+                                            else ->
+                                                "Ошибка: ${e.message}"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ) {
+                    Text("Изменить")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showPasswordDialog = false
+                        currentPassword = ""
+                        newPassword = ""
+                        confirmNewPassword = ""
+                        passwordError = null
+                    }
+                ) {
+                    Text("Отмена")
+                }
+            }
+        )
     }
 
     // DELETE ACCOUNT DIALOG
@@ -163,7 +292,8 @@ fun EditProfileScreen(
             modifier = Modifier
                 .padding(padding)
                 .padding(16.dp)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
@@ -176,29 +306,24 @@ fun EditProfileScreen(
                     .clickable { imagePicker.launch("image/*") },
                 contentAlignment = Alignment.Center
             ) {
-                when {
-                    // Приоритет: актуальное фото из ViewModel (profileImage)
-                    profileImage != null -> {
-                        AsyncImage(
-                            model = profileImage,
-                            contentDescription = "Фото профиля",
-                            modifier = Modifier
-                                .size(120.dp)
-                                .clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                    // Заглушка
-                    else -> {
-                        Image(
-                            painter = painterResource(id = R.drawable.reader),
-                            contentDescription = "Фото профиля",
-                            modifier = Modifier
-                                .size(120.dp)
-                                .clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
+                if (profileImage != null) {
+                    AsyncImage(
+                        model = profileImage,
+                        contentDescription = "Фото профиля",
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = R.drawable.reader),
+                        contentDescription = "Фото профиля",
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
                 }
             }
 
@@ -209,7 +334,6 @@ fun EditProfileScreen(
                 TextButton(
                     onClick = {
                         profileViewModel.removeUserPhoto()
-                        // localPhotoUri = null больше не нужно
                         Toast.makeText(context, "Фото удалено", Toast.LENGTH_SHORT).show()
                     }
                 ) {
@@ -218,6 +342,22 @@ fun EditProfileScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+
+            // ---------- EMAIL (ТОЛЬКО ЧТЕНИЕ) ----------
+            OutlinedTextField(
+                value = user?.email ?: "",
+                onValueChange = { },
+                label = { Text("Email") },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = false,
+                colors = OutlinedTextFieldDefaults.colors(
+                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                    disabledBorderColor = MaterialTheme.colorScheme.outline,
+                    disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+
+            Spacer(Modifier.height(12.dp))
 
             // ---------- ПОЛЯ ВВОДА ----------
             OutlinedTextField(
@@ -258,7 +398,6 @@ fun EditProfileScreen(
             Button(
                 modifier = Modifier.fillMaxWidth(0.7f),
                 onClick = {
-                    // ИСПРАВЛЕНИЕ 2: Используем updateProfile, передавая только поля Firestore
                     scope.launch {
                         profileViewModel.updateProfile(
                             nickname = nickname.trim(),
@@ -279,27 +418,11 @@ fun EditProfileScreen(
             OutlinedButton(
                 modifier = Modifier.fillMaxWidth(0.7f),
                 onClick = {
-                    val email = user?.email
-                    if (!email.isNullOrBlank()) {
-                        FirebaseAuth.getInstance()
-                            .sendPasswordResetEmail(email)
-                            .addOnSuccessListener {
-                                Toast.makeText(
-                                    context,
-                                    "Письмо для смены пароля отправлено на $email",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                            .addOnFailureListener { e ->
-                                Toast.makeText(
-                                    context,
-                                    "Ошибка: ${e.message}",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                    } else {
-                        Toast.makeText(context, "Email не найден", Toast.LENGTH_SHORT).show()
-                    }
+                    showPasswordDialog = true
+                    currentPassword = ""
+                    newPassword = ""
+                    confirmNewPassword = ""
+                    passwordError = null
                 }
             ) {
                 Text("Изменить пароль")
