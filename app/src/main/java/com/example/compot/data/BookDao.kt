@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
+import com.example.compot.data.BookEntity
 
 
 @Dao
@@ -33,4 +34,6 @@ interface BookDao {
     @Query("SELECT * FROM books_table WHERE isFavorite = 1")
     suspend fun getFavorites(): List<BookEntity>
 
+    @Query("UPDATE books_table SET lastReadMode = :mode, lastTextScrollOffset = :scrollOffset WHERE id = :bookId")
+    suspend fun updateReaderState(bookId: Int, mode: String, scrollOffset: Int)
 }

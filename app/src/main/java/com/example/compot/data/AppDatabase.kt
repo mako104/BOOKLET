@@ -4,8 +4,8 @@ import android.content.Context
 import androidx.room.*
 
 @Database(
-    entities = [BookEntity::class, UserEntity::class], // ✅ ДОБАВЛЕН UserEntity
-    version = 3, // ✅ УВЕЛИЧЕНА версия до 3
+    entities = [BookEntity::class, UserEntity::class],
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(ReadingStatusConverter::class)

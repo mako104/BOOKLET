@@ -3,28 +3,35 @@ package com.example.compot.viewmodule
 import android.app.Application
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import androidx.compose.runtime.mutableStateOf
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.compot.data.AppDatabase
 import com.example.compot.data.BookEntity
 import com.example.compot.data.BookRepository
 import com.example.compot.data.ReadingStatus
+import com.example.compot.ui.theme.screens.ReaderMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.runtime.State
+import java.io.File
+import java.io.FileOutputStream
+import com.itextpdf.kernel.pdf.PdfDocument
+import com.itextpdf.kernel.pdf.PdfReader
+import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor
+import java.io.InputStream
+import kotlin.text.append
+
 
 class BookViewModel(application: Application) : AndroidViewModel(application) {
-    private val _selectedBookUri = mutableStateOf<Uri?>(null)
-    val selectedBookUri: State<Uri?> = _selectedBookUri
-    private val _selectedBookTitle = mutableStateOf<String?>(null)
-    val selectedBookTitle: State<String?> = _selectedBookTitle
 
-    fun selectBookForReading(book: BookEntity) {
-        _selectedBookUri.value = Uri.parse(book.fileUri)
-        _selectedBookTitle.value = book.name
-    }
+
+    private val _extractedText = MutableStateFlow<String?>(null)
+    val extractedText: StateFlow<String?> = _extractedText.asStateFlow()
+
+    // ...
+
     private val repository = BookRepository(application)
 
     val books: StateFlow<List<BookEntity>> = repository.getAll()
@@ -34,10 +41,88 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = emptyList()
         )
 
+    // Поток для хранения детальной информации о книге, выбранной для просмотра
+    private val _selectedBook = MutableStateFlow<BookEntity?>(null)
+    val selectedBook = _selectedBook.asStateFlow()
+
+    private val _pageCount = MutableStateFlow(0)
+    val pageCount = _pageCount.asStateFlow()
+
+
+    /**
+     * Основной метод для добавления новой книги.
+     * Принимает все данные, копирует файл(ы) и сохраняет в БД.
+     */
+    fun addBook(
+        name: String,
+        author: String,
+        description: String,
+        fileUri: Uri,
+        coverImageUri:  Uri?
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            // 1. Копируем PDF-файл во внутреннее хранилище
+            val internalFile = copyFileToInternalStorage(fileUri, "book_${System.currentTimeMillis()}.pdf")
+                ?: return@launch // Если не удалось скопировать, выходим
+            var internalCoverPath: String? = null // Переменная для пути к нашей копии
+            if (coverImageUri != null) {
+                 val coverFileName = "cover_${System.currentTimeMillis()}.jpg"
+                 val internalCoverFile = copyFileToInternalStorage(coverImageUri, coverFileName)
+                 internalCoverPath = internalCoverFile?.absolutePath
+            }
+            // 2. Создаем BookEntity со всеми данными
+            val newBook = BookEntity(
+                name = name,
+                author = author,
+                description = description,
+                fileUri = fileUri.toString(), // Оригинальный URI
+                internalPath = internalFile.absolutePath, // Путь к нашей копии PDF
+                coverImageUri = internalCoverPath // Сохраняем как есть
+            )
+            repository.insert(newBook)
+        }
+    }
+
+    fun loadBookById(id: Int) {
+        viewModelScope.launch {
+            _selectedBook.value = null
+            _pageCount.value = 0
+            val book = withContext(Dispatchers.IO) { repository.getBookById(id) }
+            _selectedBook.value = book
+            book?.let { loadPdfPageCount(it) }
+        }
+    }
+
+
+    fun getUriForReading(book: BookEntity): Uri {
+        return book.internalPath?.let { path ->
+            val internalFile = File(path)
+            if (internalFile.exists()) {
+                Uri.fromFile(internalFile)
+            } else {
+                Uri.parse(book.fileUri) // Аварийный случай
+            }
+        } ?: Uri.parse(book.fileUri)
+    }
 
     fun updateBook(book: BookEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.updateBook(book)
+        }
+    }
+
+    fun deleteBook(book: BookEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+             book.internalPath?.let { File(it).delete() }
+            book.coverImageUri?.let { File(it).delete() }
+            repository.delete(book)
+        }
+    }
+
+    fun toggleFavorite(book: BookEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val updated = book.copy(isFavorite = !book.isFavorite)
+            repository.updateBook(updated)
         }
     }
 
@@ -53,61 +138,109 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun addBook(book: BookEntity) {
+
+    // --- Приватные вспомогательные функции ---
+
+    private fun loadPdfPageCount(book: BookEntity) {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.insert(book)
-        }
-    }
-
-    fun deleteBook(book: BookEntity) {
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.delete(book)
-        }
-    }
-
-    fun toggleFavorite(book: BookEntity) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val updated = book.copy(isFavorite = !book.isFavorite)
-            repository.updateBook(updated)
-        }
-    }
-
-
-    private val _selectedBook = MutableStateFlow<BookEntity?>(null)
-    val selectedBook = _selectedBook.asStateFlow()
-
-    private val _pageCount = MutableStateFlow(0)
-    val pageCount = _pageCount.asStateFlow()
-
-    fun loadBookById(id: Int) {
-        viewModelScope.launch {
-            _selectedBook.value = null
-            _pageCount.value = 0
-
-            val book = withContext(Dispatchers.IO) { repository.getBookById(id) }
-            _selectedBook.value = book
-
-            book?.let {
-                loadPdfPageCount(Uri.parse(it.fileUri))
+            try {
+                val pdfUri = getUriForReading(book)
+                val pfd = getApplication<Application>().contentResolver.openFileDescriptor(pdfUri, "r")
+                pfd?.use {
+                    val renderer = PdfRenderer(it)
+                    _pageCount.value = renderer.pageCount
+                    renderer.close()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _pageCount.value = 0
             }
         }
     }
 
-    private fun loadPdfPageCount(pdfUri: Uri) {
+    private fun copyFileToInternalStorage(uri: Uri, newFileName: String): File? {
+        return try {
+            val context = getApplication<Application>()
+            val inputStream = context.contentResolver.openInputStream(uri)
+            val newFile = File(context.filesDir, newFileName)
+            val outputStream = FileOutputStream(newFile)
+
+            inputStream?.use { input ->
+                outputStream.use { output ->
+                    input.copyTo(output)
+                }
+            }
+            newFile
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    fun updateLastReadPage(bookId: Int, page: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val book = repository.getBookById(bookId)
+            if (book != null && book.lastReadPage != page) {
+                repository.updateBook(book.copy(lastReadPage = page))
+            }
+        }
+    }
+
+
+    fun extractTextFromBook(book: BookEntity) {
+         if (_extractedText.value != null && book.id == selectedBook.value?.id) {
+            return
+        }
+
+        _extractedText.value = null
+
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val pfd = getApplication<Application>().contentResolver.openFileDescriptor(pdfUri, "r")
-                pfd?.use {
-                    val renderer = PdfRenderer(it)
-                    withContext(Dispatchers.Main) {
-                        _pageCount.value = renderer.pageCount
-                    }
+                val context = getApplication<Application>()
+                val bookUri = getUriForReading(book)
+                val inputStream: InputStream? = context.contentResolver.openInputStream(bookUri)
+
+                if (inputStream == null) {
+                    Log.e("BookViewModel", "Не удалось открыть InputStream для URI: $bookUri")
+                    return@launch
                 }
+
+                val stringBuilder = StringBuilder()
+                val pdfReader = PdfReader(inputStream)
+                val pdfDoc = com.itextpdf.kernel.pdf.PdfDocument(pdfReader)
+
+                for (i in 1..pdfDoc.numberOfPages) {
+                    val pageText = PdfTextExtractor.getTextFromPage(pdfDoc.getPage(i))
+                    stringBuilder.append(pageText)
+                    stringBuilder.append("\n\n")
+                }
+
+                pdfDoc.close()
+                pdfReader.close()
+
+                _extractedText.value = stringBuilder.toString()
+                Log.d("BookViewModel", "Текст успешно извлечен, длина: ${stringBuilder.length}")
+
             } catch (e: Exception) {
-                e.printStackTrace()
-                withContext(Dispatchers.Main) {
-                    _pageCount.value = 0
-                }
+                Log.e("BookViewModel", "Ошибка при извлечении текста из PDF", e)
+                _extractedText.value = "Ошибка при извлечении текста из книги."
+            }
+        }
+    }
+    private val bookDao = AppDatabase.getDatabase(application).bookDao()
+    fun updateReaderState(bookId: Int, mode: ReaderMode, scrollOffset: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            bookDao.updateReaderState(bookId, mode.name, scrollOffset)
+            Log.d("ReaderSave", "Сохранено состояние: ID=$bookId, Режим=${mode.name}, Позиция=$scrollOffset")
+        }
+    }
+
+    fun updateHorizontalMode(bookId: Int, isHorizontal: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val book = repository.getBookById(bookId)
+            if (book != null && book.isHorizontal != isHorizontal) {
+                repository.updateBook(book.copy(isHorizontal = isHorizontal))
+                Log.d("ReaderSave", "Сохранен режим прокрутки: Горизонтальный=$isHorizontal")
             }
         }
     }

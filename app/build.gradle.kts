@@ -5,7 +5,7 @@ plugins {
     id("androidx.navigation.safeargs.kotlin")
     id("kotlin-kapt")
     id("com.google.gms.google-services")
-}
+ }
 
 
 android {
@@ -49,14 +49,15 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/native-image/reflect-config.json"
+            excludes += "META-INF/native-image/resource-config.json"
         }
     }
 }
 
 dependencies {
     // --- ПЛАТФОРМА COMPOSE (BOM) ---
-    // Объявляется ОДИН РАЗ. Она управляет версиями всех остальных compose-библиотек.
-    val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
+     val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
@@ -91,6 +92,10 @@ dependencies {
     // --- ЧТЕНИЕ PDF ---
      implementation("com.github.mhiew:android-pdf-viewer:3.2.0-beta.1")
 
+    //Извлечение текста из PDF
+    implementation("com.itextpdf:kernel:8.0.4")
+    implementation("com.itextpdf:io:8.0.4")
+    implementation("com.itextpdf:layout:8.0.4")
 
     // --- FIREBASE ---
     implementation(platform("com.google.firebase:firebase-bom:33.1.1"))

@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
                     "login",
                     "register",
                     "book_detail/{bookId}",
-                    "reader",
+                    "reader/{bookId}",
                     "edit_profile"
                 )
                 val bottomBarVisible = currentRoute !in routesWithoutBottomBar
@@ -252,23 +252,28 @@ class MainActivity : ComponentActivity() {
                                     bookId = bookId,
                                     onNavigateUp = { navController.navigateUp() },
                                     onReadClick = { book ->
-                                        bookViewModel.selectBookForReading(book)
-                                        navController.navigate("reader")
+                                         navController.navigate("reader/$bookId")
                                     }
                                 )
                             }
                         }
-
-                        composable("reader") {
+                        composable(
+                        route = "reader/{bookId}",
+                        arguments = listOf(navArgument("bookId") { type = NavType.IntType })
+                        ) { backStackEntry ->
                             val bookViewModel: BookViewModel = viewModel(
                                 factory = BookViewModelFactory(application)
                             )
+                        val bookId = backStackEntry.arguments?.getInt("bookId")
+                        if (bookId != null) {
                             ReaderScreen(
                                 bookViewModel = bookViewModel,
                                 themeViewModel = themeViewModel,
+                                bookId = bookId, // Передаем ID в экран
                                 onNavigateUp = { navController.navigateUp() }
                             )
                         }
+                    }
                     }
                 }
             }

@@ -16,5 +16,11 @@ data class BookEntity(
     val fileUri: String,
     val coverImageUri: String?,
     val isFavorite: Boolean = false,
-    val status: ReadingStatus = ReadingStatus.NOT_STARTED
+    val status: ReadingStatus = ReadingStatus.NOT_STARTED,
+    val internalPath: String?,
+    val lastReadMode: String = "PDF",
+    val lastTextScrollOffset: Int = 0,
+    var lastReadPage: Int = 0,
+    val coverImagePath: String? = null,
+    val isHorizontal: Boolean = false
 )
