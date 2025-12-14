@@ -51,7 +51,6 @@ fun SearchScreen(
                 .fillMaxSize()
                 .padding(16.dp)
         ) {
-            // 🔍 ПОИСК ПО НАЗВАНИЮ
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { viewModel.setSearchQuery(it) },
@@ -71,8 +70,6 @@ fun SearchScreen(
             )
 
             Spacer(Modifier.height(16.dp))
-
-            // 🏷 ФИЛЬТР ПО ТЕГАМ
             Text("Теги:", style = MaterialTheme.typography.titleSmall)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -92,8 +89,6 @@ fun SearchScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-
-            // 📖 ФИЛЬТР ПО СТАТУСУ
             Text("Статус чтения:", style = MaterialTheme.typography.titleSmall)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -120,8 +115,6 @@ fun SearchScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-
-            // 🔤 СОРТИРОВКА
             Text("Сортировка:", style = MaterialTheme.typography.titleSmall)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -154,8 +147,6 @@ fun SearchScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-
-            // 📚 РЕЗУЛЬТАТЫ ПОИСКА
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -182,8 +173,6 @@ fun SearchScreen(
             }
 
             Spacer(Modifier.height(8.dp))
-
-            // 📖 СПИСОК КНИГ
             if (books.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),

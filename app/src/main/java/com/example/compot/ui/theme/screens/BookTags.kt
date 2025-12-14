@@ -17,7 +17,6 @@ fun BookTags(
     book: BookEntity?,
     viewModel: BookViewModel
 ) {
-    // Показываем загрузку если книга не загружена
     if (book == null) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -33,7 +32,6 @@ fun BookTags(
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        // Заголовок
         Text(
             text = "Теги книги",
             style = MaterialTheme.typography.titleLarge
@@ -41,7 +39,6 @@ fun BookTags(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Текущий тег
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
@@ -76,7 +73,6 @@ fun BookTags(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        // Выбор нового тега
         Text(
             text = "Выберите новый тег:",
             style = MaterialTheme.typography.titleMedium
@@ -84,7 +80,6 @@ fun BookTags(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Кнопки выбора тега
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -95,7 +90,6 @@ fun BookTags(
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
-                        // Меняем тег только если он отличается
                         if (!isCurrentTag) {
                             viewModel.updateBookTag(book.id, tag)
                         }
@@ -114,7 +108,6 @@ fun BookTags(
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Иконка
                         Box(
                             modifier = Modifier.size(40.dp),
                             contentAlignment = Alignment.Center
@@ -128,7 +121,6 @@ fun BookTags(
 
                         Spacer(modifier = Modifier.width(16.dp))
 
-                        // Название тега
                         Column(
                             modifier = Modifier.weight(1f)
                         ) {
@@ -154,8 +146,6 @@ fun BookTags(
                                 )
                             }
                         }
-
-                        // Индикатор текущего тега
                         if (isCurrentTag) {
                             Text(
                                 text = "✓",

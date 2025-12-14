@@ -20,7 +20,6 @@ import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor
 import java.io.InputStream
 
 class BookViewModel(application: Application) : AndroidViewModel(application) {
-
     private val _extractedText = MutableStateFlow<String?>(null)
     val extractedText: StateFlow<String?> = _extractedText.asStateFlow()
 
@@ -32,33 +31,22 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
-
-    // Поток для хранения детальной информации о книге, выбранной для просмотра
     private val _selectedBook = MutableStateFlow<BookEntity?>(null)
     val selectedBook = _selectedBook.asStateFlow()
-
     private val _pageCount = MutableStateFlow(0)
     val pageCount = _pageCount.asStateFlow()
-
-    // 👇 НОВЫЕ ПОТОКИ ДЛЯ ПОИСКА И ФИЛЬТРОВ
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
-
     private val _selectedTag = MutableStateFlow<BookTag?>(null)
     val selectedTag: StateFlow<BookTag?> = _selectedTag.asStateFlow()
-
     private val _selectedStatus = MutableStateFlow<ReadingStatus?>(null)
     val selectedStatus: StateFlow<ReadingStatus?> = _selectedStatus.asStateFlow()
-
     private val _sortOrder = MutableStateFlow(SortOrder.ASC)
     val sortOrder: StateFlow<SortOrder> = _sortOrder.asStateFlow()
-
     enum class SortOrder {
-        ASC,   // А-Я
-        DESC   // Я-А
+        ASC,
+        DESC
     }
-
-    // 👇 ОТФИЛЬТРОВАННЫЕ И ОТСОРТИРОВАННЫЕ КНИГИ
     val filteredBooks: StateFlow<List<BookEntity>> = combine(
         books,
         searchQuery,
@@ -68,7 +56,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
     ) { allBooks, query, tag, status, order ->
         var result = allBooks
 
-        // Фильтр по названию или автору
         if (query.isNotBlank()) {
             result = result.filter {
                 it.name.contains(query, ignoreCase = true) ||
@@ -77,17 +64,14 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // Фильтр по тегу
         if (tag != null) {
             result = result.filter { it.tag == tag }
         }
 
-        // Фильтр по статусу
         if (status != null) {
             result = result.filter { it.status == status }
         }
 
-        // Сортировка
         result = when (order) {
             SortOrder.ASC -> result.sortedBy { it.name }
             SortOrder.DESC -> result.sortedByDescending { it.name }
@@ -99,8 +83,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
     )
-
-    // 👇 МЕТОДЫ ДЛЯ УПРАВЛЕНИЯ ФИЛЬТРАМИ И ПОИСКОМ
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
     }
@@ -123,26 +105,26 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         _selectedStatus.value = null
         _sortOrder.value = SortOrder.ASC
     }
-
-    // 👇 МЕТОД ДЛЯ ОБНОВЛЕНИЯ ЗАМЕТОК - ИСПРАВЛЕННЫЙ!
     fun updateNotes(bookId: Int, notes: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            Log.d("NOTES_DEBUG", "Saving notes for book $bookId")
+            try {
+                repository.updateNotes(bookId, notes)
 
-            // 1. Сохраняем в БД
-            bookDao.updateNotes(bookId, notes)
-
-            // 2. НЕМЕДЛЕННО обновляем selectedBook
-            val updatedBook = bookDao.getBookById(bookId)
-            if (updatedBook != null) {
                 withContext(Dispatchers.Main) {
-                    _selectedBook.value = updatedBook
-                    Log.d("NOTES_DEBUG", "Updated selectedBook, notes: ${updatedBook.notes}")
+                    _selectedBook.value?.let { currentBook ->
+                        if (currentBook.id == bookId) {
+                            val updatedBook = currentBook.copy(notes = notes)
+                            _selectedBook.value = updatedBook
+                        }
+                    }
                 }
-            }
+                loadBookById(bookId)
 
-            // 3. Также обновляем в списке книг
-            updateBooksList(bookId, notes)
+                Log.d("BookViewModel", "✅ Заметки обновлены для книги ID=$bookId")
+
+            } catch (e: Exception) {
+                Log.e("BookViewModel", "❌ Ошибка при обновлении заметок", e)
+            }
         }
     }
 
@@ -151,17 +133,12 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         val updatedBooks = currentBooks.map { book ->
             if (book.id == bookId) book.copy(notes = newNotes) else book
         }
-        // Если вы используете MutableStateFlow для books, обновите его:
-        // _books.value = updatedBooks
     }
-
-    // 👇 МЕТОД ДЛЯ ОБНОВЛЕНИЯ ТЕГА КНИГИ
     fun updateBookTag(bookId: Int, tag: BookTag) {
         viewModelScope.launch(Dispatchers.IO) {
             val book = repository.getBookById(bookId)
             book?.let {
                 repository.updateBook(it.copy(tag = tag))
-                // Обновляем selectedBook
                 val updatedBook = bookDao.getBookById(bookId)
                 withContext(Dispatchers.Main) {
                     _selectedBook.value = updatedBook
@@ -169,11 +146,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-
-    /**
-     * Основной метод для добавления новой книги.
-     * Принимает все данные, копирует файл(ы) и сохраняет в БД.
-     */
     fun addBook(
         name: String,
         author: String,
@@ -183,7 +155,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         tag: BookTag = BookTag.HOBBY
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            // 1. Копируем PDF-файл во внутреннее хранилище
             val internalFile = copyFileToInternalStorage(fileUri, "book_${System.currentTimeMillis()}.pdf")
                 ?: return@launch // Если не удалось скопировать, выходим
             var internalCoverPath: String? = null // Переменная для пути к нашей копии
@@ -192,7 +163,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
                 val internalCoverFile = copyFileToInternalStorage(coverImageUri, coverFileName)
                 internalCoverPath = internalCoverFile?.absolutePath
             }
-            // 2. Создаем BookEntity со всеми данными
             val newBook = BookEntity(
                 name = name,
                 author = author,
@@ -230,7 +200,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
     fun updateBook(book: BookEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.updateBook(book)
-            // Обновляем selectedBook если это та же книга
             if (_selectedBook.value?.id == book.id) {
                 withContext(Dispatchers.Main) {
                     _selectedBook.value = book
@@ -251,7 +220,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val updated = book.copy(isFavorite = !book.isFavorite)
             repository.updateBook(updated)
-            // Обновляем selectedBook если это та же книга
             if (_selectedBook.value?.id == book.id) {
                 withContext(Dispatchers.Main) {
                     _selectedBook.value = updated
@@ -269,7 +237,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             }
             val updatedBook = book.copy(status = nextStatus)
             repository.updateBook(updatedBook)
-            // Обновляем selectedBook если это та же книга
             if (_selectedBook.value?.id == book.id) {
                 withContext(Dispatchers.Main) {
                     _selectedBook.value = updatedBook
@@ -277,9 +244,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-
-    // --- Приватные вспомогательные функции ---
-
     private fun loadPdfPageCount(book: BookEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -321,7 +285,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             val book = repository.getBookById(bookId)
             if (book != null && book.lastReadPage != page) {
                 repository.updateBook(book.copy(lastReadPage = page))
-                // Обновляем selectedBook если это та же книга
                 if (_selectedBook.value?.id == bookId) {
                     withContext(Dispatchers.Main) {
                         _selectedBook.value = book.copy(lastReadPage = page)
@@ -373,7 +336,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val bookDao = AppDatabase.getDatabase(application).bookDao()
-
     fun updateReaderState(bookId: Int, mode: ReaderMode, scrollOffset: Int) {
         viewModelScope.launch(Dispatchers.IO) {
             bookDao.updateReaderState(bookId, mode.name, scrollOffset)
@@ -390,18 +352,12 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-
-    // 👇 НОВЫЙ МЕТОД ДЛЯ ПОЛУЧЕНИЯ ВСЕХ УНИКАЛЬНЫХ ТЕГОВ (для статистики)
     fun getAllTags(): List<BookTag> {
         return BookTag.values().toList()
     }
-
-    // 👇 НОВЫЙ МЕТОД ДЛЯ ПОЛУЧЕНИЯ КОЛИЧЕСТВА КНИГ ПО ТЕГАМ
     fun getBooksCountByTag(tag: BookTag): Int {
         return books.value.count { it.tag == tag }
     }
-
-    // 👇 НОВЫЙ МЕТОД ДЛЯ ПОЛУЧЕНИЯ КОЛИЧЕСТВА КНИГ ПО СТАТУСУ
     fun getBooksCountByStatus(status: ReadingStatus): Int {
         return books.value.count { it.status == status }
     }

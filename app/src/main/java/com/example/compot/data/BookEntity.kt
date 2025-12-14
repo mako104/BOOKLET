@@ -1,6 +1,5 @@
 package com.example.compot.data
 
-
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverters

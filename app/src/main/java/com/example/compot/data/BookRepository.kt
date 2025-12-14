@@ -9,9 +9,6 @@ class BookRepository(context: Context) {
 
     private val bookDao = AppDatabase.getDatabase(context).bookDao()
 
-    // ======================
-    // СТАРЫЙ КОД (НЕ ТРОГАТЬ)
-    // ======================
     fun getAll(): Flow<List<BookEntity>> {
         return bookDao.getAll()
     }
@@ -32,11 +29,6 @@ class BookRepository(context: Context) {
         bookDao.delete(book)
     }
 
-    // ======================
-    // НОВЫЕ МЕТОДЫ (ДОБАВЛЕНО)
-    // ======================
-
-    // 🔍 ПОИСК И ФИЛЬТРАЦИЯ
     fun searchBooks(
         query: String = "",
         tag: BookTag? = null,
@@ -46,12 +38,10 @@ class BookRepository(context: Context) {
         return bookDao.searchBooks(query, tag, status, sort)
     }
 
-    // 📝 ЗАМЕТКИ
     suspend fun updateNotes(bookId: Int, notes: String) {
         bookDao.updateNotes(bookId, notes)
     }
 
-    // ⭐ ИЗБРАННОЕ (дополнительные методы)
     suspend fun getFavoritesCount(): Int {
         return bookDao.getFavoritesCount()
     }
@@ -60,7 +50,6 @@ class BookRepository(context: Context) {
         return bookDao.getFavorites()
     }
 
-    // 🏷 РАБОТА С ТЕГАМИ
     suspend fun updateBookTag(bookId: Int, tag: BookTag) {
         val book = getBookById(bookId)
         book?.let {
@@ -76,7 +65,6 @@ class BookRepository(context: Context) {
         return searchBooks("", null, status, "ASC")
     }
 
-    // 📊 СТАТИСТИКА
     suspend fun getTotalBooksCount(): Int {
         return try {
             getAll().first().size
@@ -113,7 +101,6 @@ class BookRepository(context: Context) {
         return getBooksCountByStatus(ReadingStatus.NOT_STARTED)
     }
 
-    // 🔤 СОРТИРОВКА
     fun getBooksSortedByNameAsc(): Flow<List<BookEntity>> {
         return searchBooks("", null, null, "ASC")
     }
@@ -122,7 +109,6 @@ class BookRepository(context: Context) {
         return searchBooks("", null, null, "DESC")
     }
 
-    // 🔎 ПОИСК ПО КОНКРЕТНЫМ КРИТЕРИЯМ
     fun searchByName(query: String): Flow<List<BookEntity>> {
         return searchBooks(query, null, null, "ASC")
     }
@@ -135,7 +121,6 @@ class BookRepository(context: Context) {
         return searchBooks("", null, status, "ASC")
     }
 
-    // 🎯 КОМПЛЕКСНЫЙ ПОИСК (безопасная версия)
     fun complexSearch(
         nameQuery: String = "",
         tag: BookTag? = null,
@@ -144,7 +129,6 @@ class BookRepository(context: Context) {
         return searchBooks(nameQuery, tag, status, "ASC")
     }
 
-    // 📈 ПОЛУЧЕНИЕ ВСЕХ УНИКАЛЬНЫХ ТЕГОВ ИЗ КНИГ
     suspend fun getAllTagsFromBooks(): List<BookTag> {
         return try {
             val allBooks = getAll().first()
@@ -154,7 +138,6 @@ class BookRepository(context: Context) {
         }
     }
 
-    // 📈 ПОЛУЧЕНИЕ ВСЕХ УНИКАЛЬНЫХ СТАТУСОВ ИЗ КНИГ
     suspend fun getAllStatusesFromBooks(): List<ReadingStatus> {
         return try {
             val allBooks = getAll().first()
@@ -164,7 +147,6 @@ class BookRepository(context: Context) {
         }
     }
 
-    // 🔎 ПОИСК ПО НАЗВАНИЮ И АВТОРУ
     suspend fun searchBooksByNameOrAuthor(query: String): List<BookEntity> {
         return try {
             val allBooks = getAll().first()
@@ -177,7 +159,6 @@ class BookRepository(context: Context) {
         }
     }
 
-    // 🏷 ПОЛУЧЕНИЕ КНИГ С КОНКРЕТНЫМ ТЕГОМ И СТАТУСОМ
     suspend fun getBooksByTagAndStatus(tag: BookTag, status: ReadingStatus): List<BookEntity> {
         return try {
             getBooksByTag(tag).first().filter { it.status == status }
@@ -186,7 +167,6 @@ class BookRepository(context: Context) {
         }
     }
 
-    // 🔢 ПОЛУЧЕНИЕ КОЛИЧЕСТВА КНИГ ПО ТЕГУ И СТАТУСУ
     suspend fun getBooksCountByTagAndStatus(tag: BookTag, status: ReadingStatus): Int {
         return getBooksByTagAndStatus(tag, status).size
     }

@@ -117,7 +117,6 @@ fun BookItem(
                     }
                 }
 
-                // 👇 ИСПРАВЛЕНО: Отображение тега
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(

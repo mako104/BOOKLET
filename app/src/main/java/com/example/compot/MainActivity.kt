@@ -53,27 +53,18 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 val auth = FirebaseAuth.getInstance()
                 val firestoreRepository = UserRepositoryFirebase()
-
-                // Инициализация базы данных и репозиториев
                 val database = AppDatabase.getDatabase(this)
                 val userRepository = UserRepository(database.userDao(), this)
                 val bookDao = database.bookDao()
-
-                // ✅ Создайте AuthViewModel один раз здесь
                 val authViewModelFactory = AuthViewModelFactory(
                     auth = auth,
                     firestoreRepository = firestoreRepository,
                     localRepository = userRepository
                 )
                 val authViewModel: AuthViewModel = viewModel(factory = authViewModelFactory)
-
-                // Определяем стартовый экран
                 val startDestination = if (auth.currentUser == null) "auth" else "home"
-
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
-
-                // Экраны, где нижняя панель навигации не показывается
                 val routesWithoutBottomBar = setOf(
                     "login",
                     "register",
@@ -131,9 +122,6 @@ class MainActivity : ComponentActivity() {
                         startDestination = startDestination,
                         modifier = Modifier.padding(innerPadding)
                     ) {
-                        // ===================================
-                        // АВТОРИЗАЦИЯ
-                        // ===================================
                         navigation(startDestination = "login", route = "auth") {
                             composable("login") {
                                 LoginScreen(
@@ -149,10 +137,6 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
-
-                        // ===================================
-                        // ОСНОВНЫЕ ЭКРАНЫ
-                        // ===================================
                         composable("home") {
                             val bookViewModel: BookViewModel = viewModel(
                                 factory = BookViewModelFactory(application)
@@ -192,10 +176,6 @@ class MainActivity : ComponentActivity() {
                                 navController = navController
                             )
                         }
-
-                        // ===================================
-                        // ПРОФИЛЬ
-                        // ===================================
                         composable("profile") {
                             val profileViewModel: ProfileViewModel = viewModel(
                                 factory = ProfileViewModelFactory(
@@ -228,10 +208,6 @@ class MainActivity : ComponentActivity() {
                                 profileViewModel = profileViewModel
                             )
                         }
-
-                        // ===================================
-                        // ДЕТАЛИ КНИГИ И ЧТЕНИЕ
-                        // ===================================
                         composable(
                             route = "book_detail/{bookId}",
                             arguments = listOf(navArgument("bookId") { type = NavType.IntType })

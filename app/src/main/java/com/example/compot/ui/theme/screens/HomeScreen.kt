@@ -1,8 +1,8 @@
-package com.example.compot.ui.theme.screens // 1. ИСПРАВЛЕНО: Пакет теперь совпадает с путем к файлу
+package com.example.compot.ui.theme.screens
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items // 2. ДОБАВЛЕН импорт для items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState

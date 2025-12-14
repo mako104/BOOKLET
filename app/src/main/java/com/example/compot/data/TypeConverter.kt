@@ -1,4 +1,3 @@
-
 package com.example.compot.data
 
 import androidx.room.TypeConverter

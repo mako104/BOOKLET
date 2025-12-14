@@ -50,15 +50,6 @@ interface BookDao {
         status: ReadingStatus?,
         sort: String
     ): Flow<List<BookEntity>>
-    @Dao
-    interface BookDao {
-        @Query("UPDATE books_table SET notes = :notes WHERE id = :bookId")
-        suspend fun updateNotes(bookId: Int, notes: String)
-
-        // ✅ Добавьте этот метод для получения обновленной книги
-        @Query("SELECT * FROM books_table WHERE id = :id")
-        suspend fun getBookById(id: Int): BookEntity?
-    }
     @Query("UPDATE books_table SET notes = :notes WHERE id = :bookId")
     suspend fun updateNotes(bookId: Int, notes: String)
 }

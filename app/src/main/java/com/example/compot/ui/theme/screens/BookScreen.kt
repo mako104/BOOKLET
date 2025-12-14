@@ -23,18 +23,15 @@ import com.example.compot.viewmodule.BookViewModel
 @Composable
 fun BookScreen(viewModel: BookViewModel, navController: NavController) {
     val books by viewModel.books.collectAsState()
-
-    // --- Состояния для полей ввода ---
     var name by remember { mutableStateOf("") }
     var author by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var pdfUri by remember { mutableStateOf<Uri?>(null) }
     var coverImageUri by remember { mutableStateOf<Uri?>(null) }
-    var selectedTag by remember { mutableStateOf(BookTag.HOBBY) } // 👈 ДОБАВЛЕНО: выбор тега
+    var selectedTag by remember { mutableStateOf(BookTag.HOBBY) }
 
     var editingBook by remember { mutableStateOf<BookEntity?>(null) }
 
-    // --- Лаунчеры для выбора файлов ---
     val pdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
         onResult = { uri: Uri? -> pdfUri = uri }
@@ -44,7 +41,6 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
         onResult = { uri: Uri? -> coverImageUri = uri }
     )
 
-    // Функция для сброса всех полей ввода
     fun clearInputFields() {
         editingBook = null
         name = ""
@@ -52,7 +48,7 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
         description = ""
         pdfUri = null
         coverImageUri = null
-        selectedTag = BookTag.HOBBY // 👈 ДОБАВЛЕНО: сброс тега
+        selectedTag = BookTag.HOBBY
     }
 
     Scaffold(
@@ -66,7 +62,6 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            // --- Поля для ввода данных ---
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -88,7 +83,6 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // 👇 ДОБАВЛЕНО: Выбор тега
             Spacer(Modifier.height(12.dp))
             Text("Тег книги:", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
@@ -107,7 +101,6 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
 
             Spacer(Modifier.height(16.dp))
 
-            // --- Кнопки для загрузки файлов ---
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -127,19 +120,16 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
             }
             Spacer(Modifier.height(16.dp))
 
-            // --- Главная кнопка "Добавить" / "Сохранить" ---
             Button(
                 onClick = {
                     val bookToEdit = editingBook
                     if (bookToEdit != null) {
-                        // --- ЛОГИКА ОБНОВЛЕНИЯ ---
                         viewModel.updateBook(
                             bookToEdit.copy(
                                 name = name,
                                 author = author,
                                 description = description,
-                                tag = selectedTag // 👈 ДОБАВЛЕНО: обновляем тег
-                                // Файлы при редактировании не меняем для простоты
+                                tag = selectedTag
                             )
                         )
                     } else {
@@ -152,7 +142,7 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
                                 description = description,
                                 fileUri = currentPdfUri,
                                 coverImageUri = coverImageUri,
-                                tag = selectedTag // 👈 ДОБАВЛЕНО: передаем тег
+                                tag = selectedTag
                             )
                         }
                     }
@@ -194,13 +184,12 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
                             ) {
                                 IconButton(
                                     onClick = {
-                                        // Заполняем поля для редактирования
                                         editingBook = book
                                         name = book.name
                                         author = book.author
                                         description = book.description
-                                        selectedTag = book.tag // 👈 ДОБАВЛЕНО: загружаем текущий тег
-                                        pdfUri = null // При редактировании не требуем выбирать PDF заново
+                                        selectedTag = book.tag
+                                        pdfUri = null
                                         coverImageUri = null
                                     }
                                 ) {

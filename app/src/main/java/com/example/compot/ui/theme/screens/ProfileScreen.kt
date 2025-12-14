@@ -36,7 +36,6 @@ fun ProfileScreen(
     val favoriteCount by profileViewModel.favoriteCount.collectAsState()
     val profileImage by profileViewModel.profileImageUri.collectAsState()
 
-    // Загружаем локальные данные (фото и избранное) при открытии экрана
     LaunchedEffect(Unit) {
         profileViewModel.loadLocalData()
     }
@@ -66,8 +65,6 @@ fun ProfileScreen(
                 .fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-
-            // --------- ФОТО ПРОФИЛЯ ---------
             if (profileImage != null) {
                 AsyncImage(
                     model = profileImage,
@@ -89,8 +86,6 @@ fun ProfileScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-
-            // --------- ТЕКСТОВЫЕ ДАННЫЕ ---------
             Text(
                 text = user?.nickname ?: "Гость",
                 style = MaterialTheme.typography.headlineSmall
@@ -118,8 +113,6 @@ fun ProfileScreen(
             }
 
             Spacer(Modifier.height(24.dp))
-
-            // --------- РЕДАКТИРОВАТЬ ---------
             Button(
                 modifier = Modifier.fillMaxWidth(0.7f),
                 onClick = { navController.navigate("edit_profile") } // Используйте полный маршрут
@@ -130,14 +123,10 @@ fun ProfileScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-
-            // --------- ВЫЙТИ (LOGOUT) ---------
             OutlinedButton(
                 modifier = Modifier.fillMaxWidth(0.7f),
                 onClick = {
-                    profileViewModel.logout() // Разлогиниваемся
-
-                    // Навигация на экран логина
+                    profileViewModel.logout()
                     navController.navigate("login") {
                         popUpTo(0) { inclusive = true }
                     }

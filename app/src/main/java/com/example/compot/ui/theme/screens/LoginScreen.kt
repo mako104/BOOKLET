@@ -24,8 +24,6 @@ fun LoginScreen(
     val state by authViewModel.uiState.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-
-    // Диалог восстановления пароля
     var showResetDialog by remember { mutableStateOf(false) }
     var resetEmail by remember { mutableStateOf("") }
     var resetError by remember { mutableStateOf<String?>(null) }
@@ -72,7 +70,6 @@ fun LoginScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        // Валидация email
                         when {
                             resetEmail.isBlank() -> {
                                 resetError = "Введите email"
@@ -94,8 +91,6 @@ fun LoginScreen(
                                             "Письмо отправлено на $resetEmail. Проверьте почту!",
                                             Toast.LENGTH_LONG
                                         ).show()
-
-                                        // Очистка полей
                                         resetEmail = ""
                                         resetError = null
 
@@ -208,7 +203,6 @@ fun LoginScreen(
 
         TextButton(
             onClick = {
-                // Предзаполняем email из поля входа, если есть
                 resetEmail = state.email
                 resetError = null
                 showResetDialog = true
