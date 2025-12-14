@@ -72,7 +72,7 @@ class ProfileViewModel(
             nickname = nickname,
             description = description,
             favoriteGenre = favoriteGenre,
-            photoUri = null // photoUri не сохраняем в Firestore
+            photoUri = null
         )
 
         viewModelScope.launch {

@@ -156,8 +156,8 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             val internalFile = copyFileToInternalStorage(fileUri, "book_${System.currentTimeMillis()}.pdf")
-                ?: return@launch // Если не удалось скопировать, выходим
-            var internalCoverPath: String? = null // Переменная для пути к нашей копии
+                ?: return@launch
+            var internalCoverPath: String? = null
             if (coverImageUri != null) {
                 val coverFileName = "cover_${System.currentTimeMillis()}.jpg"
                 val internalCoverFile = copyFileToInternalStorage(coverImageUri, coverFileName)
@@ -167,10 +167,10 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
                 name = name,
                 author = author,
                 description = description,
-                fileUri = fileUri.toString(), // Оригинальный URI
-                internalPath = internalFile.absolutePath, // Путь к нашей копии PDF
-                coverImageUri = internalCoverPath, // Сохраняем как есть
-                tag = tag // Добавляем тег
+                fileUri = fileUri.toString(),
+                internalPath = internalFile.absolutePath,
+                coverImageUri = internalCoverPath,
+                tag = tag
             )
             repository.insert(newBook)
         }
@@ -192,7 +192,7 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             if (internalFile.exists()) {
                 Uri.fromFile(internalFile)
             } else {
-                Uri.parse(book.fileUri) // Аварийный случай
+                Uri.parse(book.fileUri)
             }
         } ?: Uri.parse(book.fileUri)
     }

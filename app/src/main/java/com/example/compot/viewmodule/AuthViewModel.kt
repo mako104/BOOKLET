@@ -2,14 +2,11 @@ package com.example.compot.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-// Импорты Firebase и Coroutines
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.tasks.await
-// Импорты репозиториев
 import com.example.compot.data.UserEntity
 import com.example.compot.data.UserRepositoryFirebase
-import com.example.compot.data.UserRepository // Локальный репозиторий
-// ... (остальные импорты)
+import com.example.compot.data.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

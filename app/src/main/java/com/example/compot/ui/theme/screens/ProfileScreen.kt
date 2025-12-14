@@ -115,7 +115,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(24.dp))
             Button(
                 modifier = Modifier.fillMaxWidth(0.7f),
-                onClick = { navController.navigate("edit_profile") } // Используйте полный маршрут
+                onClick = { navController.navigate("edit_profile") }
             ) {
                 Icon(Icons.Default.Edit, contentDescription = null)
                 Spacer(Modifier.width(8.dp))

@@ -1,4 +1,4 @@
-package com.example.compot.ui.theme.screens
+package com.example.compot.ui.theme.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons

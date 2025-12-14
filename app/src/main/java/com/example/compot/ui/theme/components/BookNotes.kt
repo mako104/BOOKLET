@@ -1,4 +1,4 @@
-package com.example.compot.ui.theme.screens
+package com.example.compot.ui.theme.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -37,7 +37,7 @@ fun BookNotes(
 
     var notesText by remember { mutableStateOf(currentNotes) }
     var isEditing by remember { mutableStateOf(false) }
-    var originalNotes by remember { mutableStateOf(currentNotes) } // Сохраняем оригинал для отмены
+    var originalNotes by remember { mutableStateOf(currentNotes) }
 
     LaunchedEffect(currentBook.notes) {
         notesText = currentBook.notes
@@ -183,8 +183,7 @@ fun BookNotes(
                         label = { Text("📖 Цитата") }
                     )
 
-                    // 💡 Идея (улучшенный шаблон)
-                    AssistChip(
+                     AssistChip(
                         onClick = {
                             val currentDate = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
                             val template = """

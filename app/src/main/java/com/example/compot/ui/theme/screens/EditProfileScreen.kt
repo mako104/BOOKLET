@@ -154,8 +154,7 @@ fun EditProfileScreen(
                                         showPasswordDialog = false
                                         Toast.makeText(context, "Пароль успешно изменён", Toast.LENGTH_SHORT).show()
 
-                                        // Очистка полей
-                                        currentPassword = ""
+                                         currentPassword = ""
                                         newPassword = ""
                                         confirmNewPassword = ""
                                         passwordError = null

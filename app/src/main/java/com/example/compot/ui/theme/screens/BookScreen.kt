@@ -133,8 +133,7 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
                             )
                         )
                     } else {
-                        // --- ЛОГИКА ДОБАВЛЕНИЯ ---
-                        val currentPdfUri = pdfUri
+                         val currentPdfUri = pdfUri
                         if (name.isNotBlank() && currentPdfUri != null) {
                             viewModel.addBook(
                                 name = name,
@@ -157,8 +156,7 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
             Text("Список книг:", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
 
-            // --- Список книг ---
-            if (books.isEmpty()) {
+             if (books.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = androidx.compose.ui.Alignment.Center

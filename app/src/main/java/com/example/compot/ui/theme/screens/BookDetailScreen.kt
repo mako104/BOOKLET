@@ -92,7 +92,7 @@ fun BookDetailScreen(
 
             when (selectedTab) {
                 0 -> BookInfo(book = book, pageCount = pageCount)
-                1 -> BookNotesTab(book = book, viewModel = viewModel) // Используем простую версию
+                1 -> BookNotesTab(book = book, viewModel = viewModel)
                 2 -> BookTagsTab(book = book, viewModel = viewModel)
             }
         }
@@ -277,8 +277,7 @@ fun BookNotesTab(
                     if (currentNotes.isNotBlank()) {
                         IconButton(
                             onClick = {
-                                // Очищаем все заметки
-                                viewModel.updateNotes(currentBook.id, "")
+                                 viewModel.updateNotes(currentBook.id, "")
                             }
                         ) {
                             Icon(
