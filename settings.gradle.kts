@@ -24,4 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Compot"
 include(":app")
- 
+// Это тестовый комментарий для проверки Git
