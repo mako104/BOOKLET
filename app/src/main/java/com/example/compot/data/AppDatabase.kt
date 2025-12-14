@@ -5,17 +5,16 @@ import androidx.room.*
 
 @Database(
     entities = [BookEntity::class, UserEntity::class],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
-@TypeConverters(ReadingStatusConverter::class)
+@TypeConverters(ReadingStatusConverter::class, BookTagConverter::class)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun bookDao(): BookDao
     abstract fun userDao(): UserDao
 
     companion object {
-
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -26,7 +25,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "compot_database"
                 )
-                    .fallbackToDestructiveMigration() // ✅ ДОБАВЛЕНО: пересоздаст БД при изменении версии
+                    .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
                 instance

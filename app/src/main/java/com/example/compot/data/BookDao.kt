@@ -8,8 +8,6 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import com.example.compot.data.BookEntity
-
-
 @Dao
 interface BookDao {
 
@@ -36,4 +34,22 @@ interface BookDao {
 
     @Query("UPDATE books_table SET lastReadMode = :mode, lastTextScrollOffset = :scrollOffset WHERE id = :bookId")
     suspend fun updateReaderState(bookId: Int, mode: String, scrollOffset: Int)
+    @Query("""
+        SELECT * FROM books_table 
+        WHERE 
+        (:query = '' OR name LIKE '%' || :query || '%') 
+        AND (:tag IS NULL OR tag = :tag)
+        AND (:status IS NULL OR status = :status)
+        ORDER BY
+        CASE WHEN :sort = 'ASC' THEN name END ASC,
+        CASE WHEN :sort = 'DESC' THEN name END DESC
+    """)
+    fun searchBooks(
+        query: String,
+        tag: BookTag?,
+        status: ReadingStatus?,
+        sort: String
+    ): Flow<List<BookEntity>>
+    @Query("UPDATE books_table SET notes = :notes WHERE id = :bookId")
+    suspend fun updateNotes(bookId: Int, notes: String)
 }

@@ -6,10 +6,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.compot.data.AppDatabase
-import com.example.compot.data.BookEntity
-import com.example.compot.data.BookRepository
-import com.example.compot.data.ReadingStatus
+import com.example.compot.data.*
 import com.example.compot.ui.theme.screens.ReaderMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -21,16 +18,10 @@ import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.kernel.pdf.PdfReader
 import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor
 import java.io.InputStream
-import kotlin.text.append
-
 
 class BookViewModel(application: Application) : AndroidViewModel(application) {
-
-
     private val _extractedText = MutableStateFlow<String?>(null)
     val extractedText: StateFlow<String?> = _extractedText.asStateFlow()
-
-    // ...
 
     private val repository = BookRepository(application)
 
@@ -40,44 +31,146 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
-
-    // Поток для хранения детальной информации о книге, выбранной для просмотра
     private val _selectedBook = MutableStateFlow<BookEntity?>(null)
     val selectedBook = _selectedBook.asStateFlow()
-
     private val _pageCount = MutableStateFlow(0)
     val pageCount = _pageCount.asStateFlow()
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+    private val _selectedTag = MutableStateFlow<BookTag?>(null)
+    val selectedTag: StateFlow<BookTag?> = _selectedTag.asStateFlow()
+    private val _selectedStatus = MutableStateFlow<ReadingStatus?>(null)
+    val selectedStatus: StateFlow<ReadingStatus?> = _selectedStatus.asStateFlow()
+    private val _sortOrder = MutableStateFlow(SortOrder.ASC)
+    val sortOrder: StateFlow<SortOrder> = _sortOrder.asStateFlow()
+    enum class SortOrder {
+        ASC,
+        DESC
+    }
+    val filteredBooks: StateFlow<List<BookEntity>> = combine(
+        books,
+        searchQuery,
+        selectedTag,
+        selectedStatus,
+        sortOrder
+    ) { allBooks, query, tag, status, order ->
+        var result = allBooks
 
+        if (query.isNotBlank()) {
+            result = result.filter {
+                it.name.contains(query, ignoreCase = true) ||
+                        it.author.contains(query, ignoreCase = true) ||
+                        it.description.contains(query, ignoreCase = true)
+            }
+        }
 
-    /**
-     * Основной метод для добавления новой книги.
-     * Принимает все данные, копирует файл(ы) и сохраняет в БД.
-     */
+        if (tag != null) {
+            result = result.filter { it.tag == tag }
+        }
+
+        if (status != null) {
+            result = result.filter { it.status == status }
+        }
+
+        result = when (order) {
+            SortOrder.ASC -> result.sortedBy { it.name }
+            SortOrder.DESC -> result.sortedByDescending { it.name }
+        }
+
+        result
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun setSelectedTag(tag: BookTag?) {
+        _selectedTag.value = tag
+    }
+
+    fun setSelectedStatus(status: ReadingStatus?) {
+        _selectedStatus.value = status
+    }
+
+    fun setSortOrder(order: SortOrder) {
+        _sortOrder.value = order
+    }
+
+    fun clearFilters() {
+        _searchQuery.value = ""
+        _selectedTag.value = null
+        _selectedStatus.value = null
+        _sortOrder.value = SortOrder.ASC
+    }
+    fun updateNotes(bookId: Int, notes: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                repository.updateNotes(bookId, notes)
+
+                withContext(Dispatchers.Main) {
+                    _selectedBook.value?.let { currentBook ->
+                        if (currentBook.id == bookId) {
+                            val updatedBook = currentBook.copy(notes = notes)
+                            _selectedBook.value = updatedBook
+                        }
+                    }
+                }
+                loadBookById(bookId)
+
+                Log.d("BookViewModel", "✅ Заметки обновлены для книги ID=$bookId")
+
+            } catch (e: Exception) {
+                Log.e("BookViewModel", "❌ Ошибка при обновлении заметок", e)
+            }
+        }
+    }
+
+    private fun updateBooksList(bookId: Int, newNotes: String) {
+        val currentBooks = books.value
+        val updatedBooks = currentBooks.map { book ->
+            if (book.id == bookId) book.copy(notes = newNotes) else book
+        }
+    }
+    fun updateBookTag(bookId: Int, tag: BookTag) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val book = repository.getBookById(bookId)
+            book?.let {
+                repository.updateBook(it.copy(tag = tag))
+                val updatedBook = bookDao.getBookById(bookId)
+                withContext(Dispatchers.Main) {
+                    _selectedBook.value = updatedBook
+                }
+            }
+        }
+    }
     fun addBook(
         name: String,
         author: String,
         description: String,
         fileUri: Uri,
-        coverImageUri:  Uri?
+        coverImageUri: Uri?,
+        tag: BookTag = BookTag.HOBBY
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            // 1. Копируем PDF-файл во внутреннее хранилище
             val internalFile = copyFileToInternalStorage(fileUri, "book_${System.currentTimeMillis()}.pdf")
                 ?: return@launch // Если не удалось скопировать, выходим
             var internalCoverPath: String? = null // Переменная для пути к нашей копии
             if (coverImageUri != null) {
-                 val coverFileName = "cover_${System.currentTimeMillis()}.jpg"
-                 val internalCoverFile = copyFileToInternalStorage(coverImageUri, coverFileName)
-                 internalCoverPath = internalCoverFile?.absolutePath
+                val coverFileName = "cover_${System.currentTimeMillis()}.jpg"
+                val internalCoverFile = copyFileToInternalStorage(coverImageUri, coverFileName)
+                internalCoverPath = internalCoverFile?.absolutePath
             }
-            // 2. Создаем BookEntity со всеми данными
             val newBook = BookEntity(
                 name = name,
                 author = author,
                 description = description,
                 fileUri = fileUri.toString(), // Оригинальный URI
                 internalPath = internalFile.absolutePath, // Путь к нашей копии PDF
-                coverImageUri = internalCoverPath // Сохраняем как есть
+                coverImageUri = internalCoverPath, // Сохраняем как есть
+                tag = tag // Добавляем тег
             )
             repository.insert(newBook)
         }
@@ -93,7 +186,6 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-
     fun getUriForReading(book: BookEntity): Uri {
         return book.internalPath?.let { path ->
             val internalFile = File(path)
@@ -108,12 +200,17 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
     fun updateBook(book: BookEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.updateBook(book)
+            if (_selectedBook.value?.id == book.id) {
+                withContext(Dispatchers.Main) {
+                    _selectedBook.value = book
+                }
+            }
         }
     }
 
     fun deleteBook(book: BookEntity) {
         viewModelScope.launch(Dispatchers.IO) {
-             book.internalPath?.let { File(it).delete() }
+            book.internalPath?.let { File(it).delete() }
             book.coverImageUri?.let { File(it).delete() }
             repository.delete(book)
         }
@@ -123,6 +220,11 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             val updated = book.copy(isFavorite = !book.isFavorite)
             repository.updateBook(updated)
+            if (_selectedBook.value?.id == book.id) {
+                withContext(Dispatchers.Main) {
+                    _selectedBook.value = updated
+                }
+            }
         }
     }
 
@@ -135,12 +237,13 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             }
             val updatedBook = book.copy(status = nextStatus)
             repository.updateBook(updatedBook)
+            if (_selectedBook.value?.id == book.id) {
+                withContext(Dispatchers.Main) {
+                    _selectedBook.value = updatedBook
+                }
+            }
         }
     }
-
-
-    // --- Приватные вспомогательные функции ---
-
     private fun loadPdfPageCount(book: BookEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -182,13 +285,17 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             val book = repository.getBookById(bookId)
             if (book != null && book.lastReadPage != page) {
                 repository.updateBook(book.copy(lastReadPage = page))
+                if (_selectedBook.value?.id == bookId) {
+                    withContext(Dispatchers.Main) {
+                        _selectedBook.value = book.copy(lastReadPage = page)
+                    }
+                }
             }
         }
     }
 
-
     fun extractTextFromBook(book: BookEntity) {
-         if (_extractedText.value != null && book.id == selectedBook.value?.id) {
+        if (_extractedText.value != null && book.id == selectedBook.value?.id) {
             return
         }
 
@@ -227,6 +334,7 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
     private val bookDao = AppDatabase.getDatabase(application).bookDao()
     fun updateReaderState(bookId: Int, mode: ReaderMode, scrollOffset: Int) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -243,5 +351,14 @@ class BookViewModel(application: Application) : AndroidViewModel(application) {
                 Log.d("ReaderSave", "Сохранен режим прокрутки: Горизонтальный=$isHorizontal")
             }
         }
+    }
+    fun getAllTags(): List<BookTag> {
+        return BookTag.values().toList()
+    }
+    fun getBooksCountByTag(tag: BookTag): Int {
+        return books.value.count { it.tag == tag }
+    }
+    fun getBooksCountByStatus(status: ReadingStatus): Int {
+        return books.value.count { it.status == status }
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayCircleFilled
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,7 +23,6 @@ import coil.compose.AsyncImage
 import com.example.compot.R
 import com.example.compot.data.BookEntity
 import com.example.compot.data.ReadingStatus
-
 
 @Composable
 fun BookItem(
@@ -81,7 +81,6 @@ fun BookItem(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .weight(1f)
             ) {
-                // --- НАЧАЛО ИЗМЕНЕНИЙ ---
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -93,8 +92,8 @@ fun BookItem(
                         modifier = Modifier.weight(1f, fill = false)
                     )
 
-                    Row { // 1. Оборачиваем кнопки в еще один Row
-                        IconButton( // 2. Кнопка статуса теперь здесь
+                    Row {
+                        IconButton(
                             onClick = { onCycleStatus(book) },
                             modifier = Modifier.size(24.dp)
                         ) {
@@ -118,6 +117,22 @@ fun BookItem(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Label,
+                        contentDescription = "Тег",
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = book.tag.displayName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 if (book.author.isNotBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -135,8 +150,7 @@ fun BookItem(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-
-             }
+            }
         }
     }
 }

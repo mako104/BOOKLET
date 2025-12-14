@@ -11,12 +11,11 @@ import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.compot.data.BookEntity
+import com.example.compot.data.BookTag
 import com.example.compot.ui.components.BookItem
 import com.example.compot.viewmodule.BookViewModel
 
@@ -24,17 +23,15 @@ import com.example.compot.viewmodule.BookViewModel
 @Composable
 fun BookScreen(viewModel: BookViewModel, navController: NavController) {
     val books by viewModel.books.collectAsState()
-
-    // --- Состояния для полей ввода ---
     var name by remember { mutableStateOf("") }
     var author by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var pdfUri by remember { mutableStateOf<Uri?>(null) }
     var coverImageUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedTag by remember { mutableStateOf(BookTag.HOBBY) }
 
     var editingBook by remember { mutableStateOf<BookEntity?>(null) }
 
-    // --- Лаунчеры для выбора файлов ---
     val pdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
         onResult = { uri: Uri? -> pdfUri = uri }
@@ -44,7 +41,6 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
         onResult = { uri: Uri? -> coverImageUri = uri }
     )
 
-    // Функция для сброса всех полей ввода
     fun clearInputFields() {
         editingBook = null
         name = ""
@@ -52,6 +48,7 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
         description = ""
         pdfUri = null
         coverImageUri = null
+        selectedTag = BookTag.HOBBY
     }
 
     Scaffold(
@@ -65,7 +62,6 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            // --- Поля для ввода данных ---
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -86,9 +82,25 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
                 label = { Text("Описание") },
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Spacer(Modifier.height(12.dp))
+            Text("Тег книги:", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                BookTag.values().forEach { tag ->
+                    FilterChip(
+                        selected = selectedTag == tag,
+                        onClick = { selectedTag = tag },
+                        label = { Text(tag.displayName) }
+                    )
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
 
-            // --- Кнопки для загрузки файлов ---
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -108,18 +120,16 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
             }
             Spacer(Modifier.height(16.dp))
 
-            // --- Главная кнопка "Добавить" / "Сохранить" ---
             Button(
                 onClick = {
                     val bookToEdit = editingBook
                     if (bookToEdit != null) {
-                        // --- ЛОГИКА ОБНОВЛЕНИЯ ---
                         viewModel.updateBook(
                             bookToEdit.copy(
                                 name = name,
                                 author = author,
-                                description = description
-                                // Файлы при редактировании не меняем для простоты
+                                description = description,
+                                tag = selectedTag
                             )
                         )
                     } else {
@@ -131,7 +141,8 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
                                 author = author,
                                 description = description,
                                 fileUri = currentPdfUri,
-                                coverImageUri = coverImageUri
+                                coverImageUri = coverImageUri,
+                                tag = selectedTag
                             )
                         }
                     }
@@ -147,30 +158,48 @@ fun BookScreen(viewModel: BookViewModel, navController: NavController) {
             Spacer(Modifier.height(8.dp))
 
             // --- Список книг ---
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(books) { book ->
-                    // BookItem и кнопки управления теперь в одной колонке
-                    Column {
-                        BookItem(
-                            book = book,
-                            onToggleFavorite = { viewModel.toggleFavorite(it) },
-                            onCycleStatus = { viewModel.cycleReadingStatus(it) },
-                            onItemClick = { bookId -> navController.navigate("book_detail/$bookId") }
-                        )
-                        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                            IconButton(onClick = {
-                                // Заполняем поля для редактирования
-                                editingBook = book
-                                name = book.name
-                                author = book.author
-                                description = book.description
-                                pdfUri = null // При редактировании не требуем выбирать PDF заново
-                                coverImageUri = null
-                            }) {
-                                Icon(Icons.Default.Create, contentDescription = "Редактировать")
-                            }
-                            IconButton(onClick = { viewModel.deleteBook(book) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Удалить")
+            if (books.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) {
+                    Text("Нет книг. Добавьте первую книгу.")
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(books) { book ->
+                        Column {
+                            BookItem(
+                                book = book,
+                                onToggleFavorite = { viewModel.toggleFavorite(it) },
+                                onCycleStatus = { viewModel.cycleReadingStatus(it) },
+                                onItemClick = { bookId -> navController.navigate("book_detail/$bookId") }
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.End,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        editingBook = book
+                                        name = book.name
+                                        author = book.author
+                                        description = book.description
+                                        selectedTag = book.tag
+                                        pdfUri = null
+                                        coverImageUri = null
+                                    }
+                                ) {
+                                    Icon(Icons.Default.Create, contentDescription = "Редактировать")
+                                }
+                                IconButton(
+                                    onClick = { viewModel.deleteBook(book) }
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Удалить")
+                                }
                             }
                         }
                     }

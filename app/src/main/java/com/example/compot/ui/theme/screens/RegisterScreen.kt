@@ -81,9 +81,7 @@ fun RegisterScreen(
         Button(
             onClick = {
                 authViewModel.register {
-                    // ✅ Правильная навигация: выходим из графа "auth" и идём на "home"
                     navController.navigate("home") {
-                        // Очищаем весь backstack до корня (включая "auth")
                         popUpTo(0) { inclusive = true }
                     }
                 }

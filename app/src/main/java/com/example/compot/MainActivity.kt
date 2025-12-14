@@ -53,27 +53,18 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 val auth = FirebaseAuth.getInstance()
                 val firestoreRepository = UserRepositoryFirebase()
-
-                // Инициализация базы данных и репозиториев
                 val database = AppDatabase.getDatabase(this)
                 val userRepository = UserRepository(database.userDao(), this)
                 val bookDao = database.bookDao()
-// ✅ 3. Создайте AuthViewModel один раз здесь, используя созданную выше Factory
                 val authViewModelFactory = AuthViewModelFactory(
                     auth = auth,
                     firestoreRepository = firestoreRepository,
                     localRepository = userRepository
                 )
-                // Использование `val` здесь гарантирует, что ViewModel будет создана и сохранена
                 val authViewModel: AuthViewModel = viewModel(factory = authViewModelFactory)
-
-                // Определяем стартовый экран: если не авторизован - Login, иначе - Home
                 val startDestination = if (auth.currentUser == null) "auth" else "home"
-
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
-
-                // Экраны, где нижняя панель навигации не показывается
                 val routesWithoutBottomBar = setOf(
                     "login",
                     "register",
@@ -131,30 +122,21 @@ class MainActivity : ComponentActivity() {
                         startDestination = startDestination,
                         modifier = Modifier.padding(innerPadding)
                     ) {
-                        // ===================================
-                        // АВТОРИЗАЦИЯ
-                        // ===================================
-
                         navigation(startDestination = "login", route = "auth") {
                             composable("login") {
-                                // ✅ Просто передаем созданную ViewModel
                                 LoginScreen(
                                     navController = navController,
-                                    authViewModel = authViewModel // <-- ИСПОЛЬЗУЕМ СУЩЕСТВУЮЩУЮ VM
+                                    authViewModel = authViewModel
                                 )
                             }
 
                             composable("register") {
-                                // ✅ Просто передаем созданную ViewModel
                                 RegisterScreen(
                                     navController = navController,
-                                    authViewModel = authViewModel // <-- ИСПОЛЬЗУЕМ СУЩЕСТВУЮЩУЮ VM
+                                    authViewModel = authViewModel
                                 )
                             }
-                        }                        // ===================================
-                        // ОСНОВНЫЕ ЭКРАНЫ
-                        // ===================================
-
+                        }
                         composable("home") {
                             val bookViewModel: BookViewModel = viewModel(
                                 factory = BookViewModelFactory(application)
@@ -194,13 +176,7 @@ class MainActivity : ComponentActivity() {
                                 navController = navController
                             )
                         }
-
-                        // ===================================
-                        // ПРОФИЛЬ
-                        // ===================================
-
                         composable("profile") {
-                            val uid = auth.currentUser?.uid ?: ""
                             val profileViewModel: ProfileViewModel = viewModel(
                                 factory = ProfileViewModelFactory(
                                     firestoreRepository = firestoreRepository,
@@ -218,7 +194,6 @@ class MainActivity : ComponentActivity() {
                         }
 
                         composable("edit_profile") {
-                            val uid = auth.currentUser?.uid ?: ""
                             val profileViewModel: ProfileViewModel = viewModel(
                                 factory = ProfileViewModelFactory(
                                     firestoreRepository = firestoreRepository,
@@ -233,11 +208,6 @@ class MainActivity : ComponentActivity() {
                                 profileViewModel = profileViewModel
                             )
                         }
-
-                        // ===================================
-                        // ДЕТАЛИ КНИГИ И ЧТЕНИЕ
-                        // ===================================
-
                         composable(
                             route = "book_detail/{bookId}",
                             arguments = listOf(navArgument("bookId") { type = NavType.IntType })
@@ -252,28 +222,29 @@ class MainActivity : ComponentActivity() {
                                     bookId = bookId,
                                     onNavigateUp = { navController.navigateUp() },
                                     onReadClick = { book ->
-                                         navController.navigate("reader/$bookId")
+                                        navController.navigate("reader/$bookId")
                                     }
                                 )
                             }
                         }
+
                         composable(
-                        route = "reader/{bookId}",
-                        arguments = listOf(navArgument("bookId") { type = NavType.IntType })
+                            route = "reader/{bookId}",
+                            arguments = listOf(navArgument("bookId") { type = NavType.IntType })
                         ) { backStackEntry ->
                             val bookViewModel: BookViewModel = viewModel(
                                 factory = BookViewModelFactory(application)
                             )
-                        val bookId = backStackEntry.arguments?.getInt("bookId")
-                        if (bookId != null) {
-                            ReaderScreen(
-                                bookViewModel = bookViewModel,
-                                themeViewModel = themeViewModel,
-                                bookId = bookId, // Передаем ID в экран
-                                onNavigateUp = { navController.navigateUp() }
-                            )
+                            val bookId = backStackEntry.arguments?.getInt("bookId")
+                            if (bookId != null) {
+                                ReaderScreen(
+                                    bookViewModel = bookViewModel,
+                                    themeViewModel = themeViewModel,
+                                    bookId = bookId,
+                                    onNavigateUp = { navController.navigateUp() }
+                                )
+                            }
                         }
-                    }
                     }
                 }
             }

@@ -26,7 +26,6 @@ data class AuthUiState(
 )
 
 class AuthViewModel(
-    // 1. Убираем AuthRepository, добавляем явные зависимости
     private val auth: FirebaseAuth,
     private val firestoreRepository: UserRepositoryFirebase,
     private val localRepository: UserRepository
@@ -39,12 +38,6 @@ class AuthViewModel(
     fun onPasswordChange(password: String) { _uiState.value = _uiState.value.copy(password = password) }
     fun onConfirmPasswordChange(password: String) { _uiState.value = _uiState.value.copy(confirmPassword = password) }
     fun onNicknameChange(nickname: String) { _uiState.value = _uiState.value.copy(nickname = nickname) }
-
-    // ВНИМАНИЕ: Для login и sendPasswordReset теперь нужно использовать Auth
-    // Предполагаем, что вам нужно будет перенести логику signIn и sendPasswordReset
-    // из AuthRepository в AuthViewModel, используя FirebaseAuth (auth).
-
-    // ПЕРЕПИСАННАЯ ФУНКЦИЯ LOGIN
     fun login(onSuccess: () -> Unit) {
         val state = _uiState.value
         if (state.email.isBlank() || state.password.isBlank()) {
@@ -62,8 +55,6 @@ class AuthViewModel(
             }
         }
     }
-
-    // НОВАЯ/ОБНОВЛЕННАЯ ФУНКЦИЯ REGISTER
     fun register(onSuccess: () -> Unit) {
         val state = _uiState.value
         if (state.email.isBlank() || state.password.isBlank() || state.confirmPassword.isBlank() || state.nickname.isBlank()) {
@@ -79,15 +70,12 @@ class AuthViewModel(
             _uiState.value = state.copy(isLoading = true, error = null)
 
             try {
-                // 1. Создаём аккаунт в Firebase Auth
                 val result = auth.createUserWithEmailAndPassword(
                     _uiState.value.email,
                     _uiState.value.password
                 ).await()
 
                 val uid = result.user?.uid ?: throw Exception("UID не получен")
-
-                // 2. Создаём запись в Firestore
                 val userEntity = UserEntity(
                     uid = uid,
                     email = _uiState.value.email,
@@ -97,9 +85,7 @@ class AuthViewModel(
                     photoUri = null
                 )
 
-                firestoreRepository.createUser(userEntity) // Метод должен быть в UserRepositoryFirebase
-
-                // 3. Создаём пустую локальную запись в Room
+                firestoreRepository.createUser(userEntity)
                 localRepository.insertUser(userEntity)
 
                 _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
@@ -113,8 +99,6 @@ class AuthViewModel(
             }
         }
     }
-
-    // ПЕРЕПИСАННАЯ ФУНКЦИЯ SEND PASSWORD RESET
     fun sendPasswordReset(onComplete: (success: Boolean, message: String) -> Unit) {
         val state = _uiState.value
         if (state.email.isBlank()) {

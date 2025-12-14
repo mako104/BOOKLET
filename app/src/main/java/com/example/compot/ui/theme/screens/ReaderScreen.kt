@@ -99,15 +99,15 @@ fun ReaderScreen(
     LaunchedEffect(isHorizontalMode) {
         if (readerMode == ReaderMode.TEXT) {
             if (isHorizontalMode) {
-                 bookViewModel.updateReaderState(
+                bookViewModel.updateReaderState(
                     bookId = bookId,
                     mode = readerMode,
                     scrollOffset = textScrollState.firstVisibleItemScrollOffset
                 )
             } else {
-                 bookViewModel.updateLastReadPage(bookId, currentPage)
+                bookViewModel.updateLastReadPage(bookId, currentPage)
 
-                 val lastScrollOffset = currentBook.lastTextScrollOffset
+                val lastScrollOffset = currentBook.lastTextScrollOffset
                 textScrollState.scrollToItem(0, lastScrollOffset)
             }
         }
@@ -356,4 +356,3 @@ private fun PaginatedTextReader(
         }
     }
 }
-

@@ -46,13 +46,10 @@ fun EditProfileScreen(
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-
-    // Локальные editable поля
     var nickname by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var genre by remember { mutableStateOf("") }
 
-    // Синхронизация с данными пользователя
     LaunchedEffect(user) {
         user?.let {
             nickname = it.nickname
@@ -61,7 +58,6 @@ fun EditProfileScreen(
         }
     }
 
-    // Выбор фото из галереи
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -70,7 +66,6 @@ fun EditProfileScreen(
         }
     }
 
-    // CHANGE PASSWORD DIALOG
     var showPasswordDialog by remember { mutableStateOf(false) }
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
@@ -130,7 +125,6 @@ fun EditProfileScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        // Валидация
                         when {
                             currentPassword.isBlank() -> {
                                 passwordError = "Введите текущий пароль"
@@ -152,11 +146,9 @@ fun EditProfileScreen(
                                             return@launch
                                         }
 
-                                        // 1. Реаутентификация
                                         val credential = EmailAuthProvider.getCredential(email, currentPassword)
                                         firebaseUser.reauthenticate(credential).await()
 
-                                        // 2. Обновление пароля
                                         firebaseUser.updatePassword(newPassword).await()
 
                                         showPasswordDialog = false
@@ -202,7 +194,6 @@ fun EditProfileScreen(
         )
     }
 
-    // DELETE ACCOUNT DIALOG
     var showDeleteDialog by remember { mutableStateOf(false) }
     var deletePassword by remember { mutableStateOf("") }
     var deleteError by remember { mutableStateOf<String?>(null) }
@@ -298,7 +289,6 @@ fun EditProfileScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
-            // ---------- ФОТО ПРОФИЛЯ ----------
             Box(
                 modifier = Modifier
                     .size(120.dp)
@@ -330,7 +320,6 @@ fun EditProfileScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // Кнопка удаления фото
             if (profileImage != null) {
                 TextButton(
                     onClick = {
@@ -344,7 +333,6 @@ fun EditProfileScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            // ---------- EMAIL (ТОЛЬКО ЧТЕНИЕ) ----------
             OutlinedTextField(
                 value = user?.email ?: "",
                 onValueChange = { },
@@ -360,7 +348,6 @@ fun EditProfileScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // ---------- ПОЛЯ ВВОДА ----------
             OutlinedTextField(
                 value = nickname,
                 onValueChange = { nickname = it },
@@ -395,7 +382,6 @@ fun EditProfileScreen(
 
             Spacer(Modifier.height(24.dp))
 
-            // ---------- КНОПКА СОХРАНИТЬ ----------
             Button(
                 modifier = Modifier.fillMaxWidth(0.7f),
                 onClick = {
@@ -414,8 +400,6 @@ fun EditProfileScreen(
             }
 
             Spacer(Modifier.height(24.dp))
-
-            // ---------- ИЗМЕНИТЬ ПАРОЛЬ ----------
             OutlinedButton(
                 modifier = Modifier.fillMaxWidth(0.7f),
                 onClick = {
@@ -430,8 +414,6 @@ fun EditProfileScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-
-            // ---------- УДАЛИТЬ АККАУНТ ----------
             TextButton(
                 onClick = {
                     showDeleteDialog = true
