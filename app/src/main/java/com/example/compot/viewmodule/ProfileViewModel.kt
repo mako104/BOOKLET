@@ -33,6 +33,7 @@ class ProfileViewModel(
     val favoriteCount: StateFlow<Int> = _favoriteCount
     private val _profileImageUri = MutableStateFlow<Uri?>(null)
     val profileImageUri: StateFlow<Uri?> = _profileImageUri
+
     val user: StateFlow<UserEntity?> = combine(
         firestoreUserFlow,
         _localPhotoPath
@@ -44,20 +45,36 @@ class ProfileViewModel(
     init {
         loadLocalData()
     }
+
     fun loadLocalData() {
         viewModelScope.launch {
+            // Загружаем локальные данные пользователя
             val userLocalData = userRepository.getUser(uid)
             val localPath = userLocalData?.photoUri
+
+            // Обновляем путь к фото
             _localPhotoPath.value = localPath
-            localPath?.let { path ->
-                val file = File(path)
-                _profileImageUri.value = if (file.exists()) Uri.fromFile(file) else null
-            } ?: run {
+
+            // Проверяем существование файла и обновляем URI
+            if (localPath != null) {
+                val file = File(localPath)
+                if (file.exists()) {
+                    _profileImageUri.value = Uri.fromFile(file)
+                } else {
+                    _profileImageUri.value = null
+                    // Очищаем несуществующий путь из базы
+                    userLocalData?.copy(photoUri = null)?.let {
+                        userRepository.updateUser(it)
+                    }
+                }
+            } else {
                 _profileImageUri.value = null
             }
+
             loadFavorites()
         }
     }
+
     private suspend fun loadFavorites() {
         try {
             _favoriteCount.value = bookDao.getFavoritesCount()
@@ -66,29 +83,51 @@ class ProfileViewModel(
             _favoriteCount.value = 0
         }
     }
+
     fun updateProfile(nickname: String, description: String, favoriteGenre: String) {
         val current = user.value ?: return
         val updatedFirestoreUser = current.copy(
             nickname = nickname,
             description = description,
             favoriteGenre = favoriteGenre,
-            photoUri = null
+            photoUri = null  // Не сохраняем путь в Firestore
         )
 
         viewModelScope.launch {
             firestoreRepository.updateUser(updatedFirestoreUser)
         }
     }
+
     fun updateProfilePicture(imageUri: Uri) {
         viewModelScope.launch {
             try {
+                // Сохраняем фото локально
                 val savedPath = userRepository.saveProfileImage(uid, imageUri)
 
+                // Получаем текущего пользователя из локальной БД
                 val currentUserLocal = userRepository.getUser(uid)
-                currentUserLocal?.copy(photoUri = savedPath)?.let { updatedLocalUser ->
+
+                if (currentUserLocal != null) {
+                    // Обновляем существующего пользователя
+                    val updatedLocalUser = currentUserLocal.copy(photoUri = savedPath)
                     userRepository.updateUser(updatedLocalUser)
+                } else {
+                    // Создаем нового пользователя в локальной БД
+                    val firestoreUser = user.value
+                    if (firestoreUser != null) {
+                        val newLocalUser = UserEntity(
+                            uid = uid,
+                            email = firestoreUser.email,
+                            nickname = firestoreUser.nickname,
+                            description = firestoreUser.description,
+                            favoriteGenre = firestoreUser.favoriteGenre,
+                            photoUri = savedPath
+                        )
+                        userRepository.insertUser(newLocalUser)
+                    }
                 }
 
+                // Обновляем UI
                 _localPhotoPath.value = savedPath
                 _profileImageUri.value = Uri.fromFile(File(savedPath))
 
@@ -101,11 +140,16 @@ class ProfileViewModel(
     fun removeUserPhoto() {
         viewModelScope.launch {
             try {
+                // Удаляем файл
                 userRepository.deleteProfileImage(uid)
+
+                // Обновляем локальную БД
                 val currentUserLocal = userRepository.getUser(uid)
                 currentUserLocal?.copy(photoUri = null)?.let { updatedLocalUser ->
                     userRepository.updateUser(updatedLocalUser)
                 }
+
+                // Обновляем UI
                 _localPhotoPath.value = null
                 _profileImageUri.value = null
             } catch (e: Exception) {
@@ -122,8 +166,14 @@ class ProfileViewModel(
             val email = firebaseUser.email ?: return Result.failure(Exception("Email не доступен"))
             val credential = EmailAuthProvider.getCredential(email, password)
             firebaseUser.reauthenticate(credential).await()
+
+            // Удаляем из Firestore
             firestoreRepository.deleteUser(uid)
+
+            // Удаляем локальные данные
             userRepository.deleteUserAndImage(uid)
+
+            // Удаляем Firebase Auth
             firebaseUser.delete().await()
 
             Result.success(Unit)
@@ -131,15 +181,15 @@ class ProfileViewModel(
             Result.failure(e)
         }
     }
+
     fun logout() {
         viewModelScope.launch {
             auth.signOut()
-            try {
-                userRepository.deleteUser(uid)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
 
+            // НЕ УДАЛЯЕМ локальные данные при выходе!
+            // Данные пользователя и фото остаются на устройстве
+
+            // Только сбрасываем UI состояние
             _localPhotoPath.value = null
             _profileImageUri.value = null
             _favoriteCount.value = 0

@@ -33,6 +33,7 @@ class UserRepository(
 
         return@withContext outputFile.absolutePath
     }
+
     suspend fun deleteProfileImage(uid: String): Boolean = withContext(Dispatchers.IO) {
         val file = File(context.filesDir, "profile_photo_$uid.jpg")
         return@withContext if (file.exists()) {
@@ -41,8 +42,15 @@ class UserRepository(
             true
         }
     }
+
     suspend fun deleteUserAndImage(uid: String) = withContext(Dispatchers.IO) {
         deleteProfileImage(uid)
         deleteUser(uid)
+    }
+
+    // Новая функция для проверки существования фото
+    fun getProfileImageFile(uid: String): File? {
+        val file = File(context.filesDir, "profile_photo_$uid.jpg")
+        return if (file.exists()) file else null
     }
 }

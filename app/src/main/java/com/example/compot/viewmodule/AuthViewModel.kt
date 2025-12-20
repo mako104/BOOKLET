@@ -10,6 +10,7 @@ import com.example.compot.data.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 data class AuthUiState(
@@ -35,6 +36,7 @@ class AuthViewModel(
     fun onPasswordChange(password: String) { _uiState.value = _uiState.value.copy(password = password) }
     fun onConfirmPasswordChange(password: String) { _uiState.value = _uiState.value.copy(confirmPassword = password) }
     fun onNicknameChange(nickname: String) { _uiState.value = _uiState.value.copy(nickname = nickname) }
+
     fun login(onSuccess: () -> Unit) {
         val state = _uiState.value
         if (state.email.isBlank() || state.password.isBlank()) {
@@ -44,14 +46,44 @@ class AuthViewModel(
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, error = null)
             try {
+                // Входим в Firebase Auth
                 auth.signInWithEmailAndPassword(state.email.trim(), state.password).await()
+
+                val uid = auth.currentUser?.uid ?: throw Exception("UID не получен")
+
+                // Проверяем, есть ли локальная запись
+                val existingLocalUser = localRepository.getUser(uid)
+
+                if (existingLocalUser == null) {
+                    // Если локальной записи нет, создаем её из Firestore
+                    val firestoreUser = firestoreRepository.getUser(uid).first()
+
+                    if (firestoreUser != null) {
+                        // Используем публичную функцию для проверки файла фото
+                        val photoFile = localRepository.getProfileImageFile(uid)
+                        val photoPath = photoFile?.absolutePath
+
+                        val localUser = UserEntity(
+                            uid = uid,
+                            email = firestoreUser.email,
+                            nickname = firestoreUser.nickname,
+                            description = firestoreUser.description,
+                            favoriteGenre = firestoreUser.favoriteGenre,
+                            photoUri = photoPath
+                        )
+                        localRepository.insertUser(localUser)
+                    }
+                }
+
                 _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
                 onSuccess()
+
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e.message)
             }
         }
     }
+
     fun register(onSuccess: () -> Unit) {
         val state = _uiState.value
         if (state.email.isBlank() || state.password.isBlank() || state.confirmPassword.isBlank() || state.nickname.isBlank()) {
@@ -96,6 +128,7 @@ class AuthViewModel(
             }
         }
     }
+
     fun sendPasswordReset(onComplete: (success: Boolean, message: String) -> Unit) {
         val state = _uiState.value
         if (state.email.isBlank()) {
